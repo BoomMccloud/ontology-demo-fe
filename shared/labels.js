@@ -1,4 +1,4 @@
-// Fixed English labels, copied from the backend's locales/en.json (mobile screens). Labels only: no data.
+// Fixed English labels shared by every design, copied from the backend's locales/en.json. Labels only: no data.
 export const LABELS = {
  "consensus.heading": "Market consensus",
  "entity.house_view": "House view",

@@ -2,6 +2,10 @@
 
 See `README.md` for how to run it.
 
+Each design is its own app in its own folder (`mobile/`, `kai-demo/`). A
+change to one design stays in its folder. Designs share only `config.js` and
+`shared/labels.js`, and never import from each other.
+
 ## Invariants
 
 - Everything on screen is a value the backend API returned, or a fixed label.
@@ -15,12 +19,18 @@ See `README.md` for how to run it.
 - Writes go only through the backend's job endpoints (`POST /api/...`). The app
   never writes anything else.
 - Leave out empty fields and show empty states.
-- Labels live in `src/labels.js`. Copy new ones from the backend's
-  `src/stock_ontology/locales/en.json` instead of inventing wording.
+- Shared labels live in `shared/labels.js`; a design may add its own in its
+  folder. Copy new ones from the backend's `src/stock_ontology/locales/en.json`
+  instead of inventing wording.
 - `legacy/` is a frozen reference copy. Don't edit it or run it from here.
 
 ## Checks
 
 No build or test runner yet. Check a change by running the backend and this
-app together (see `README.md`). Then open Home, Coverage and a company with
-theses, with and without a PM chosen, and confirm the console shows no errors.
+app together (see `README.md`), then open the design you changed and confirm
+the console shows no errors:
+
+- Mobile: Home, Coverage and a company with theses, with and without a PM chosen.
+- Kai demo: every page in the left menu, for a coverage company with theses.
+
+A change to `config.js` or `shared/` needs both designs checked.

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ontalpha</title>
+<link rel="stylesheet" href="style.css">
+<script src="../config.js"></script>
+</head>
+<body>
+<div class="root">
+  <header class="topbar">
+    <div class="tb-left">
+      <div class="logo" aria-hidden="true">O</div>
+      <span class="brand" data-label="site.title"></span>
+      <span class="mode-pill" data-label="desktop.mode"></span>
+    </div>
+    <div class="tb-right">
+      <label class="whoami"><span data-label="desktop.viewing_as"></span> <select id="pm" class="sel"></select></label>
+      <button type="button" class="btn" id="open-ask" data-label="rail.reference_desk"></button>
+      <button type="button" class="btn btn-brand" id="open-note" data-label="nav.notes_new"></button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div>
+        <div class="sb-kicker" data-label="desktop.coverage"></div>
+        <div class="cov-chips" id="cov-chips"></div>
+        <nav id="nav" aria-label="Pages"></nav>
+      </div>
+      <div class="sb-footer">
+        <span class="f-chip" id="today"></span>
+      </div>
+    </aside>
+    <main class="content" id="screen" tabindex="-1"></main>
+  </div>
+</div>
+
+<div class="drawer-bg" id="drawer-bg"></div>
+<aside class="drawer" id="ask-drawer" role="dialog" aria-modal="true" aria-labelledby="ask-title" inert>
+  <div class="drawer-hd"><b id="ask-title" data-label="rail.reference_desk"></b><button type="button" class="btn btn-sm" data-close aria-label="Close">×</button></div>
+  <div class="drawer-bd">
+    <div id="ask-log" class="ask-log"></div>
+  </div>
+  <form class="drawer-ft" id="ask-form">
+    <input id="ask-input" class="input" autocomplete="off" aria-label="Question">
+    <button type="submit" class="btn btn-brand" data-label="desktop.send"></button>
+  </form>
+</aside>
+
+<div class="modal-wrap" id="note-modal" role="dialog" aria-modal="true" aria-labelledby="note-heading" inert>
+  <form class="modal-box" id="note-form">
+    <div class="modal-hd"><b id="note-heading"></b><button type="button" class="btn btn-sm" data-close aria-label="Close">×</button></div>
+    <div class="modal-bd">
+      <label class="lbl" for="note-title" data-label="mobile.note_title"></label>
+      <input id="note-title" name="title" class="input" required>
+      <label class="lbl" for="note-text" data-label="mobile.note_text"></label>
+      <textarea id="note-text" name="content" class="textarea" rows="10" required></textarea>
+      <p class="status" id="note-status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="modal-ft"><button type="submit" class="btn btn-brand" data-label="mobile.process"></button></div>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

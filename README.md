@@ -1,7 +1,17 @@
 # Ontalpha front end
 
-The mobile app for Ontalpha. It is a static page that reads everything from the
-Ontalpha backend's JSON API. It holds no data and runs no domain rules of its own.
+Ontalpha's front-end designs. Each design is its own static app in its own
+folder, and all of them read everything from the Ontalpha backend's JSON API.
+None holds data or runs domain rules of its own.
+
+| Design | Folder | Open |
+| --- | --- | --- |
+| Mobile | `mobile/` | <http://127.0.0.1:5173/mobile/> |
+| Kai demo: the researcher desktop workbench from the client's mockup, Kai R0 v2 | `kai-demo/` | <http://127.0.0.1:5173/kai-demo/> |
+
+The root `index.html` links to each one.
+
+## Mobile
 
 | Screen | Reads |
 | --- | --- |
@@ -12,6 +22,23 @@ Ontalpha backend's JSON API. It holds no data and runs no domain rules of its ow
 
 Thesis detail, the note reader and answering a question aren't in the API yet.
 Tapping them says so. The backend no longer serves pages of its own.
+
+## Kai demo
+
+Kai R0 v2's top bar and left menu, for one researcher who is also the PM. The
+pages follow the desktop table in the backend's `docs/prototypes/core-journey.md`.
+
+| Page | Reads |
+| --- | --- |
+| Home | `GET /api/home?pm=` |
+| Source library, Review what changed, Observations and forecasts, Thesis | `GET /api/companies/{id}?pm=` for the coverage company chosen in the left menu |
+| Catalysts | `GET /api/home?pm=` and `GET /api/companies/{id}?pm=` |
+| Coverage chips | `GET /api/coverage?pm=` |
+| Ask | `POST /api/chat` |
+| Paste a note | `POST /api/notes`, then `GET /api/jobs/{job_id}` until it finishes |
+
+Earnings, Graph and Skills, and parts of the other pages, need records or
+endpoints the API doesn't have yet. Each says what is missing.
 
 ## Run it
 
@@ -31,7 +58,7 @@ Tapping them says so. The backend no longer serves pages of its own.
    python3 -m http.server 5173 --bind 127.0.0.1
    ```
 
-3. Open <http://127.0.0.1:5173>.
+3. Open <http://127.0.0.1:5173> and choose a design.
 
 `config.js` holds the backend address (`apiBase`). The backend's
 `CORS_ORIGINS` must list the exact origin this app is served from, so
@@ -39,10 +66,18 @@ Tapping them says so. The backend no longer serves pages of its own.
 
 ## Layout
 
-- `index.html`, `config.js`: the page and the backend address.
-- `src/app.js`: screens, routing (`#/home`, `#/coverage`, `#/company/{id}[/theses|market|changed|coming|notes]`), sheets.
-- `src/labels.js`: fixed English labels, copied from the backend's `locales/en.json`.
-- `src/style.css`: the mobile design (from the backend's `mobile.css`).
+- `index.html`: links to each design.
+- `config.js`: the backend address, shared by every design.
+- `shared/labels.js`: fixed English labels shared by every design, copied from the backend's `locales/en.json`.
+- `mobile/`: the mobile design. `app.js` holds its screens, routing
+  (`#/home`, `#/coverage`, `#/company/{id}[/theses|market|changed|coming|notes]`) and sheets; `style.css` its look
+  (from the backend's `mobile.css`).
+- `kai-demo/`: the Kai demo. `app.js` holds its pages and routing (`#/home`, `#/library`, `#/review`, …);
+  `labels.js` its own labels on top of the shared ones; `style.css` the mockup's look.
+- `legacy/`: the backend's old server-rendered front end, kept for reference. See `legacy/README.md`.
+
+A new design gets its own folder with its own `index.html`, loading `../config.js` and importing
+`../shared/labels.js`. Designs don't import from each other.
 - `legacy/`: the backend's old server-rendered front end, kept for reference. See `legacy/README.md`.
 
 There's no build step and no dependencies.

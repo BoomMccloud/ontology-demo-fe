@@ -1,7 +1,7 @@
 // Ontalpha mobile: Home, Coverage and Company, read from the backend's JSON API. Every value on screen is a
 // record the API returned (with its id) or a fixed label. The app holds no data and applies no domain rule: the
 // backend decides each thesis's kind, group and whose dot, what changed, and what is coming up.
-import { LABELS } from "./labels.js";
+import { LABELS } from "../shared/labels.js";
 
 const API = (window.ONTALPHA_CONFIG?.apiBase || "").replace(/\/$/, "");
 const t = (key, vars = {}) => (LABELS[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
