@@ -1,0 +1,373 @@
+{% extends "base.html" %}
+
+{% from "partials/section_events.html" import event_marks %}
+{% from "partials/forecast_measurement.html" import measurement, actuals, trigger_measurement with context %}
+
+{% block title %}{{ t('thesis.page_title', statement=thesis.statement) }}{% endblock %}
+
+{% macro select(name, label, prefix, values) %}
+  <label>{{ label }}
+    <select name="{{ name }}">
+      {% for value in values %}
+        <option value="{{ value }}">{{ t(prefix ~ value) }}</option>
+      {% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+
+{% macro test_select(name, label, required=false) %}
+  <label>{{ label }}
+    <select name="{{ name }}"{% if required %} required{% endif %}>
+      <option value=""></option>
+      {{ caller() }}
+    </select>
+  </label>
+{% endmacro %}
+
+{% macro measurement_fields(prefix, metrics, required=false) %}
+  {% call test_select(prefix ~ 'metric', t('thesis.test_metric'), required) %}
+    {% for name, unit in metrics %}<option value="{{ name }}">{{ name }} ({{ t('thesis.unit_' ~ unit) }})</option>{% endfor %}
+  {% endcall %}
+  <label>{{ t('thesis.period_start') }}<input type="date" name="{{ prefix }}period_start"{% if required %} required{% endif %}></label>
+  <label>{{ t('thesis.period_end') }}<input type="date" name="{{ prefix }}period_end"{% if required %} required{% endif %}></label>
+  {% call test_select(prefix ~ 'operator', t('thesis.operator'), required) %}
+    {% for operator in test_choices.operators %}<option value="{{ operator }}">{{ t('thesis.operator_' ~ operator) }}</option>{% endfor %}
+  {% endcall %}
+  <label>{{ t('thesis.threshold') }}<input type="number" step="any" name="{{ prefix }}threshold"{% if required %} required{% endif %}></label>
+  {% call test_select(prefix ~ 'currency', t('thesis.test_currency')) %}
+    {% for currency in test_choices.currencies %}<option value="{{ currency }}">{{ currency }}</option>{% endfor %}
+  {% endcall %}
+  <label>{{ t('thesis.accounting_basis') }}
+    <select name="{{ prefix }}accounting_basis">
+      <option value="">{{ t('thesis.accounting_basis_default') }}</option>
+      {% for basis in test_choices.accounting_bases %}<option value="{{ basis }}">{{ t_enum('accounting_basis', basis) }}</option>{% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+
+{% macro record_select(name, label, records, multiple=false) %}
+  <label>{{ label }}
+    <select name="{{ name }}"{% if multiple %} multiple size="4"{% endif %} required>
+      {% for record in records %}
+        <option value="{{ record.id }}">{{ record.date }} {{ record.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+
+{% macro evidence_ids(node_id) %}
+  <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+  {% if node_id %}<input type="hidden" name="node_id" value="{{ node_id }}">{% endif %}
+{% endmacro %}
+
+{% macro evidence_list(rows) %}
+  {% set evidence_badge = {'supports': 'positive', 'contradicts': 'negative'} %}
+  {% if rows %}
+    <ul class="claim-evidence-list" role="list">
+      {% for item in rows %}
+        <li data-evidence-node="{{ item.node_id }}" data-polarity="{{ item.polarity }}" data-evidence-status="{{ item.evidence_status }}">
+          <strong>{{ item.name }}</strong>
+          <div class="entry-meta claim-evidence-meta">
+            {% if item.date %}<time datetime="{{ item.date }}">{{ item.date }}</time>{% endif %}
+            <span class="badge badge-{{ evidence_badge[item.polarity] }}">{{ t('thesis.evidence_' ~ item.polarity) }}</span>
+            <span{% if item.evidence_status == 'suggested' %} class="badge badge-warn"{% endif %}>{{ t_enum('evidence_status', item.evidence_status) }}</span>
+          </div>
+          {{ event_marks(item.marks, t) }}
+          {% if claim_actions and not thesis.archived_at and item.evidence_status == 'suggested' %}
+            <form class="note-form" data-claim-kind="claim.evidence.remove">
+              {{ evidence_ids(item.node_id) }}
+              <button type="submit" class="retro-btn">{{ t('thesis.unlink') }}</button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endmacro %}
+
+{% macro link_form(records) %}
+  {% if claim_actions and not thesis.archived_at and records %}
+    <details class="u-mt-10px">
+      <summary class="u-cursor-pointer">{{ t('thesis.link') }}</summary>
+      <form class="note-form u-mt-10px" data-claim-kind="claim.evidence.link">
+        {{ evidence_ids(none) }}
+        {{ record_select('node_id', t('thesis.record'), records) }}
+        {{ select('polarity', t('thesis.evidence_says'), 'thesis.evidence_', ('supports', 'contradicts')) }}
+        <button type="submit" class="retro-btn">{{ t('thesis.link') }}</button>
+      </form>
+    </details>
+  {% endif %}
+{% endmacro %}
+
+{% block content %}
+{#- An archived thesis is frozen: every edit form needs `edits`; only Unarchive and Remove stay outside it. -#}
+{% set edits = claim_actions and not thesis.archived_at %}
+{% set status_badge = {'draft': 'neutral', 'accept': 'official', 'open': 'warn', 'reject': 'danger'} %}
+{% set polarity_badge = {'support': 'positive', 'detract': 'negative'} %}
+<div data-claim-forms data-busy-label="{{ t('thesis.saving') }}" data-queued-label="{{ t('thesis.queued') }}" data-failed-label="{{ t('thesis.failed') }}">
+<section class="facet-card">
+  <div class="entry-meta">
+    <strong>{{ t('thesis.heading') }}</strong>
+    &middot; {{ t('thesis.theme') }}: <a href="/theme/{{ thesis.theme_id }}">{{ thesis.theme_name }}</a>
+    &middot; {{ t('thesis.company') }}: <a href="/entity/{{ thesis.company.id }}">{{ thesis.company.name }}</a>{% if thesis.company.ticker %} <span class="mono">({{ thesis.company.ticker }})</span>{% endif %}
+  </div>
+  <h1 class="u-m-0 u-fs-1p55rem">{{ thesis.statement }}</h1>
+  <p class="u-mt-10px">
+    <span class="badge badge-{{ status_badge[thesis.status] }}">{{ t('thesis.status_' ~ thesis.status) }}</span>
+    <span class="badge badge-{{ thesis.sentiment }}" data-thesis-sentiment="{{ thesis.sentiment }}">{{ t('thesis.sentiment_' ~ thesis.sentiment) }}</span>
+    {% for polarity in thesis.new_evidence %}<span class="badge badge-warn">{{ t('thesis.new_' ~ polarity) }}</span> {% endfor %}
+    <span class="entry-meta" data-thesis-owner>{{ t('thesis.owner') }}: {{ thesis.owner or t('thesis.no_owner') }}</span>
+    {% if thesis.reason %}{{ thesis.reason }}{% endif %}
+  </p>
+  {% if thesis.archived_at %}
+    <p class="u-mt-10px" data-thesis-archived>
+      <span class="badge badge-neutral">{{ t('thesis.archived') }}</span>
+      <time datetime="{{ thesis.archived_at }}">{{ thesis.archived_at[:10] }}</time> &middot; {{ thesis.archive_reason }}
+    </p>
+    {% if claim_actions %}<p class="entry-meta">{{ t('thesis.archived_hint') }}</p>{% endif %}
+  {% endif %}
+  {% if claim_actions %}
+    <details class="u-mt-10px">
+      <summary class="u-cursor-pointer">{{ t('thesis.edit') }}</summary>
+      {% if thesis.archived_at %}
+      <form class="note-form u-mt-10px" data-claim-kind="claim.thesis.unarchive">
+        <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+        <button type="submit" class="retro-btn">{{ t('thesis.unarchive') }}</button>
+      </form>
+      {% else %}
+      <form class="note-form u-mt-10px" data-claim-kind="claim.thesis.reword">
+        <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+        <label for="thesis-statement">{{ t('thesis.statement') }}</label>
+        <textarea id="thesis-statement" name="statement" rows="2" required>{{ thesis.statement }}</textarea>
+        <button type="submit" class="retro-btn">{{ t('thesis.save') }}</button>
+      </form>
+      {% if team_pms %}
+      <form class="note-form u-mt-10px" data-claim-kind="claim.thesis.owner">
+        <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+        <label>{{ t('thesis.owner') }}
+          <select name="owner" required>
+            {% for name in team_pms %}
+              <option value="{{ name }}"{% if name == thesis.owner %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button type="submit" class="retro-btn">{{ t('thesis.change_owner') }}</button>
+      </form>
+      {% endif %}
+      {% if thesis.status == 'draft' %}
+      {% if forecasts %}
+      <form class="note-form u-mt-10px" data-claim-kind="claim.thesis.watch">
+        <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+        <button type="submit" class="retro-btn">{{ t('thesis.watch') }}</button>
+      </form>
+      {% else %}
+      <p class="entry-meta u-mt-10px">{{ t('thesis.watch_needs_forecast') }}</p>
+      {% endif %}
+      {% elif thesis.status == 'open' %}
+      <form class="note-form u-mt-10px" data-claim-kind="claim.thesis.settle">
+        <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+        {{ select('status', t('thesis.status'), 'thesis.status_', ('accept', 'reject')) }}
+        <label>{{ t('thesis.reason') }}<textarea name="reason" rows="2" required></textarea></label>
+        <button type="submit" class="retro-btn">{{ t('thesis.settle') }}</button>
+      </form>
+      {% else %}
+      <form class="note-form u-mt-10px" data-claim-kind="claim.thesis.reopen">
+        <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+        <label>{{ t('thesis.reason') }}<textarea name="reason" rows="2" required></textarea></label>
+        <button type="submit" class="retro-btn">{{ t('thesis.reopen') }}</button>
+      </form>
+      {% endif %}
+      <form class="note-form u-mt-10px" data-claim-kind="claim.thesis.archive">
+        <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+        <label>{{ t('thesis.reason') }}<textarea name="reason" rows="2" required></textarea></label>
+        <button type="submit" class="retro-btn">{{ t('thesis.archive') }}</button>
+      </form>
+      {% endif %}
+      <form class="note-form u-mt-10px" data-claim-kind="claim.thesis.remove" data-claim-confirm="{{ t('thesis.confirm_remove') }}" data-claim-done="/theme/{{ thesis.theme_id }}">
+        <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+        <button type="submit" class="retro-btn">{{ t('thesis.remove') }}</button>
+      </form>
+    </details>
+  {% endif %}
+</section>
+
+{% set edit_forecasts = edits and thesis.status in ('draft', 'open') %}
+{% if forecasts or (edit_forecasts and forecast_metrics) %}
+<section id="sec-thesis-forecasts" class="section-block" aria-label="{{ t('thesis.forecasts') }}">
+  <h2>{{ t('thesis.forecasts') }}</h2>
+  {% for forecast in forecasts %}
+    <div class="facet-card u-mt-10px" id="forecast-{{ forecast.id }}" data-forecast-id="{{ forecast.id }}">
+      {{ measurement(forecast.test) }}
+      {% if forecast.scenario %}<p class="entry-meta">{{ t('thesis.forecast_scenario') }}: {{ forecast.scenario }}</p>{% endif %}
+      {{ actuals(forecast.test) }}
+      <div><span class="badge badge-neutral" data-forecast-followed="{{ forecast.followed }}">{{ t('thesis.followed_' ~ forecast.followed) }}</span></div>
+      {% if edits and forecast.gradable %}
+        <details class="u-mt-10px">
+          <summary class="u-cursor-pointer">{{ t('thesis.grade') }}</summary>
+          <form class="note-form u-mt-10px" data-claim-kind="claim.forecast.grade">
+            <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+            <input type="hidden" name="forecast_id" value="{{ forecast.id }}">
+            {{ select('followed', t('thesis.grade'), 'thesis.followed_', ('followed', 'did_not_follow', 'open')) }}
+            <button type="submit" class="retro-btn">{{ t('thesis.save') }}</button>
+          </form>
+        </details>
+      {% endif %}
+      {% if forecast.catalysts %}
+        <ul class="u-m-0 u-pl-18px">
+          {% for link in forecast.catalysts %}
+            <li>
+              <a href="#catalyst-{{ link.catalyst_id }}">{{ link.event }}</a>
+              <span class="badge">{{ t('thesis.polarity_' ~ link.polarity) }}</span>
+              <div>{{ link.reason }}</div>
+              {% if edit_forecasts %}
+                <form class="note-form" data-claim-kind="claim.forecast.unlink">
+                  <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+                  <input type="hidden" name="forecast_id" value="{{ forecast.id }}">
+                  <input type="hidden" name="catalyst_id" value="{{ link.catalyst_id }}">
+                  <button class="retro-btn" type="submit">{{ t('thesis.forecast_unlink') }}</button>
+                </form>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if edit_forecasts %}
+        {% if catalysts %}
+          <details>
+            <summary>{{ t('thesis.forecast_link') }}</summary>
+            <form class="note-form" data-claim-kind="claim.forecast.link">
+              <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+              <input type="hidden" name="forecast_id" value="{{ forecast.id }}">
+              <label>{{ t('thesis.event') }}
+                <select name="catalyst_id" required>
+                  {% for catalyst in catalysts %}<option value="{{ catalyst.id }}">{{ catalyst.event }}</option>{% endfor %}
+                </select>
+              </label>
+              {{ select('polarity', t('thesis.polarity'), 'thesis.polarity_', ('support', 'detract')) }}
+              <label>{{ t('thesis.catalyst_reason') }}<textarea name="reason" rows="2" required></textarea></label>
+              <button class="retro-btn" type="submit">{{ t('thesis.forecast_link') }}</button>
+            </form>
+          </details>
+        {% endif %}
+        <form class="note-form" data-claim-kind="claim.forecast.remove" data-claim-confirm="{{ t('thesis.forecast_confirm_remove') }}">
+          <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+          <input type="hidden" name="forecast_id" value="{{ forecast.id }}">
+          <button class="retro-btn" type="submit">{{ t('thesis.forecast_remove') }}</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endfor %}
+  {% if edit_forecasts and forecast_metrics %}
+    <details class="u-mt-10px">
+      <summary>{{ t('thesis.forecast_add') }}</summary>
+      <form class="note-form" data-claim-kind="claim.forecast.add">
+        <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+        {{ measurement_fields('', forecast_metrics, true) }}
+        <label>{{ t('thesis.forecast_scenario') }}<input name="scenario"></label>
+        <p class="entry-meta">{{ t('thesis.forecast_scenario_hint') }}</p>
+        <button class="retro-btn" type="submit">{{ t('thesis.forecast_add') }}</button>
+      </form>
+    </details>
+  {% endif %}
+</section>
+{% endif %}
+
+<section id="sec-thesis-catalysts" class="section-block" aria-label="{{ t('thesis.catalysts') }}">
+  <h2>{{ t('thesis.catalysts') }} ({{ catalysts | length }})</h2>
+  {% if catalysts %}
+  <table class="catalog-table">
+    <thead>
+      <tr>
+        <th>{{ t('thesis.event') }}</th>
+        <th>{{ t('thesis.polarity') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in catalysts %}
+        <tr id="catalyst-{{ row.id }}" data-catalyst-id="{{ row.id }}" data-occurred="{{ row.occurred }}"{% if row.past_due %} data-past-due{% endif %}>
+          <td>
+            <div>{{ t('thesis.dated_summary', text=row.event, date=row.by_date) }}</div>
+            {% if row.reason %}<div class="entry-meta">{{ t('thesis.why_label') }} {{ row.reason }}</div>{% endif %}
+            <div><span class="badge badge-neutral">{{ t('thesis.occurred_' ~ row.occurred) }}</span>{% if row.event_name %} {{ row.event_name }}{% if row.event_date %} ({{ row.event_date }}){% endif %}{% endif %}</div>
+            {{ event_marks(row.marks, t) }}
+            {% if row.trigger %}{{ trigger_measurement(row.trigger) }}{% endif %}
+            {% if row.past_due %}<div><span class="badge badge-warn">{{ t('thesis.past_due') }}</span></div>{% endif %}
+            {% if edits and row.matches %}
+              <details class="u-mt-10px">
+                <summary class="u-cursor-pointer">{{ t('thesis.match') }}</summary>
+                <form class="note-form u-mt-10px" data-claim-kind="claim.event.match">
+                  <input type="hidden" name="catalyst_id" value="{{ row.id }}">
+                  {{ record_select('event_id', t('thesis.match_event'), row.matches) }}
+                  <button type="submit" class="retro-btn">{{ t('thesis.match') }}</button>
+                </form>
+              </details>
+            {% endif %}
+            {% if edits and row.did_not_occur %}
+              <form class="note-form u-mt-10px" data-claim-kind="claim.event.did_not_occur">
+                <input type="hidden" name="catalyst_id" value="{{ row.id }}">
+                <button type="submit" class="retro-btn">{{ t('thesis.occurred_did_not_occur') }}</button>
+              </form>
+            {% endif %}
+            {% if edits and row.removable %}
+              <form class="note-form u-mt-10px" data-claim-kind="claim.catalyst.remove" data-claim-confirm="{{ t('thesis.confirm_remove_catalyst') }}">
+                <input type="hidden" name="catalyst_id" value="{{ row.id }}">
+                <button type="submit" class="retro-btn">{{ t('thesis.remove_catalyst') }}</button>
+              </form>
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge badge-{{ polarity_badge[row.polarity] }}">{{ t('thesis.polarity_' ~ row.polarity) }}</span>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p>{{ t('thesis.catalysts_empty') }}</p>
+  {% endif %}
+</section>
+
+<section id="sec-thesis-evidence" class="section-block" aria-label="{{ t('thesis.evidence') }}">
+  <h2>{{ t('thesis.evidence') }} ({{ evidence | length }})</h2>
+  {{ evidence_list(evidence) }}
+  {% if not evidence %}<p>{{ t('thesis.evidence_empty') }}</p>{% endif %}
+  {{ link_form(evidence_links) }}
+</section>
+
+{% if edits %}
+<section id="add-catalyst" class="section-block" aria-label="{{ t('thesis.add_catalyst') }}">
+  <h2>{{ t('thesis.add_catalyst') }}</h2>
+  <form class="note-form" data-claim-kind="claim.catalyst.add">
+    <input type="hidden" name="thesis_id" value="{{ thesis.id }}">
+    <label>{{ t('thesis.event') }}<input name="event" required></label>
+    <label>{{ t('thesis.by_date') }}<input type="date" name="by_date" required></label>
+    <label>{{ t('thesis.forecasts') }}
+      <select name="forecast_ids" multiple size="4" required>
+        {% for forecast in forecasts %}
+          <option value="{{ forecast.id }}">{{ forecast.test.metric }} {{ t('thesis.operator_' ~ forecast.test.operator) }} {{ forecast.test.threshold }} ({{ forecast.test.period_start }} – {{ forecast.test.period_end }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    {{ select('polarity', t('thesis.polarity'), 'thesis.polarity_', ('support', 'detract')) }}
+    <label>{{ t('thesis.catalyst_reason') }}<textarea name="reason" rows="2" required></textarea></label>
+    {% if test_choices %}
+    <details>
+      <summary>{{ t('thesis.trigger_test') }}</summary>
+      <p class="entry-meta">{{ t('thesis.trigger_hint') }}</p>
+      {{ measurement_fields('trigger_', test_choices.metrics) }}
+    </details>
+    {% endif %}
+    <button type="submit" class="retro-btn">{{ t('thesis.add_catalyst') }}</button>
+  </form>
+</section>
+{% endif %}
+</div>
+
+<p class="portal-more-link">
+  <a href="/ask?context={{ page_context | urlencode }}" data-clippy-context="{{ page_context }}">{{ t('ask.link_from_theme', name=thesis.statement) }}</a>
+</p>
+{% endblock %}
+
+{% block scripts %}
+{% if claim_actions %}<script src="/static/claims.js"></script>{% endif %}
+{% endblock %}

@@ -1,0 +1,66 @@
+{# Pass `t`: a macro imported from here sees no page context. #}
+{% macro event_marks(marks, t) %}
+  {% for mark in marks %}
+    <div class="entry-meta">{{ t('event.' ~ mark.kind) }} {% if mark.href %}<a href="{{ mark.href }}">{{ mark.name }}</a>{% else %}{{ mark.name }}{% endif %}</div>
+  {% endfor %}
+{% endmacro %}
+{% if events %}
+<section id="sec-events" class="section-block" aria-label="{{ t('section.events_aria') }}">
+  <h2>{{ t('section.events_heading') }} ({{ events | length }})</h2>
+  <table class="catalog-table">
+    <thead>
+      <tr>
+        <th class="u-w-14pct">{{ t('section.events_col_date_type') }}</th>
+        <th class="u-w-24pct">{{ t('section.events_col_event') }}</th>
+        <th>{{ t('section.events_col_details') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ev in events %}
+        <tr id="node-{{ ev.id }}">
+          <td>
+            <div class="mono">{{ ev.date }}</div>
+            <div>
+              <span class="badge">{{ t_enum('event_type', ev.event_type) }}</span>
+              {% if ev.sentiment %}
+                <span class="badge badge-{{ ev.sentiment }}">{{ t_enum('sentiment', ev.sentiment) }}</span>
+              {% endif %}
+            </div>
+            {% if ev.status %}
+              <div class="source-cite">{{ t_enum('status', ev.status) }}</div>
+            {% endif %}
+            {% if ev.impact_note == "overall" %}
+              <div class="source-cite">{{ t('sentiment.entity_impact_overall', overall=t_enum('sentiment', ev.overall_sentiment)) }}</div>
+            {% elif ev.impact_note == "entity" %}
+              <div class="source-cite">{{ t('sentiment.entity_impact') }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <strong>{{ ev.name }}</strong>
+            <div class="source-cite">{{ t_enum('relation', ev.relation) }}</div>
+            {{ event_marks(ev.marks, t) }}
+          </td>
+          <td>
+            <div>{{ ev.summary }}</div>
+            {% set src = ev.source %}
+            {% if src.label or src.author or src.kind %}
+              <div class="source-cite u-mt-4px">
+                {% if src.label %}
+                  {{ t('common.source') }}
+                  {% if src.exists %}
+                    <a href="/catalog?file={{ src.file | urlencode }}&amp;back={{ next_path | urlencode }}">{{ src.label }}</a>
+                  {% else %}
+                    {{ src.label }}
+                  {% endif %}
+                {% endif %}
+                {% if src.author %}{% if src.label %} &bull; {% endif %}{{ t('common.author') }} {{ src.author }}{% endif %}
+                {% if src.kind %}{% if src.label or src.author %} &bull; {% endif %}{{ t('common.kind') }} {{ src.kind }}{% endif %}
+              </div>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}

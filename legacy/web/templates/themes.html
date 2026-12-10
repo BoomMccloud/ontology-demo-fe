@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t('themes_index.page_title') }}{% endblock %}
+
+{% block content %}
+<h1>{{ t('rail.themes') }}</h1>
+<p class="portal-intro">{{ t('themes_index.page_desc') }}</p>
+
+{% if themes %}
+  <table class="portal-table">
+    <thead>
+      <tr>
+        <th>{{ t('themes_index.col_theme') }}</th>
+        <th class="u-w-20pct">{{ t('themes_index.col_stage') }}</th>
+        <th class="u-w-20pct u-num">{{ t('theme.affected_companies') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for thm in themes %}
+        <tr>
+          <td>
+            <a href="/theme/{{ thm.id }}"><strong>{{ thm.name }}</strong></a>
+            {% if thm.summary %}
+              <div class="source-cite">{{ thm.summary }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if thm.stage %}
+              <span class="badge badge-{{ thm.stage }}">{{ t_enum('stage', thm.stage) }}</span>
+            {% else %}
+              {{ t('common.none') }}
+            {% endif %}
+          </td>
+          <td class="mono u-num">{{ thm.company_count }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>{{ t('home.empty_themes') }}</p>
+{% endif %}
+{% endblock %}

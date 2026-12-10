@@ -1,0 +1,37 @@
+{% if themes %}
+<section id="sec-themes" class="section-block" aria-label="{{ t('section.themes_aria') }}">
+  <h2>{{ t('section.themes_heading') }} ({{ themes | length }})</h2>
+  <table class="catalog-table">
+    <thead>
+      <tr>
+        <th>{{ t('section.themes_col_theme') }}</th>
+        <th>{{ t('section.themes_col_stage') }}</th>
+        <th>{{ t('section.themes_col_link') }}</th>
+        <th>{{ t('section.themes_col_summary') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for thm in themes %}
+        <tr>
+          <td><a href="/theme/{{ thm.id }}"><strong>{{ thm.name }}</strong></a></td>
+          <td>
+            {% if thm.stage %}
+              <span class="badge badge-{{ thm.stage }}">{{ t_enum('stage', thm.stage) }}</span>
+            {% else %}
+              {{ t('common.none') }}
+            {% endif %}
+          </td>
+          <td>
+            {{ format_relation(thm.relation, thm.direction) }}
+            {% if thm.exposure_sentiment %}
+              <span class="badge badge-{{ thm.exposure_sentiment }}">{{ t_enum('sentiment', thm.exposure_sentiment) }}</span>
+            {% endif %}
+            <span class="source-cite">({{ format_via(thm.via) }})</span>
+          </td>
+          <td>{{ thm.summary }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}

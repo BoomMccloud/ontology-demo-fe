@@ -1,0 +1,64 @@
+{% from "partials/section_events.html" import event_marks %}
+{% if theses or archived_count %}
+{% set status_badge = {'draft': 'neutral', 'accept': 'official', 'open': 'warn', 'reject': 'danger'} %}
+{% set polarity_badge = {'support': 'positive', 'detract': 'negative'} %}
+<section id="sec-theses" class="section-block" aria-label="{{ t('entity.theses') }}">
+  <h2>{{ t('entity.theses') }} ({{ theses | length }})</h2>
+  {% if archived_count %}
+    <p class="entry-meta" data-archived-toggle>
+      {% if show_archived %}<a href="/entity/{{ entity.id }}{% if pm %}?pm={{ pm | urlencode }}{% endif %}">{{ t('thesis.hide_archived') }}</a>
+      {% else %}<a href="/entity/{{ entity.id }}?{% if pm %}pm={{ pm | urlencode }}&amp;{% endif %}archived=1">{{ t('thesis.show_archived', count=archived_count) }}</a>{% endif %}
+    </p>
+  {% endif %}
+  {% if theses %}
+  <table class="catalog-table">
+    <thead>
+      <tr>
+        <th>{{ t('thesis.heading') }}</th>
+        <th>{{ t('thesis.theme') }}</th>
+        <th>{{ t('thesis.col_status') }}</th>
+        <th>{{ t('thesis.col_evidence_for') }}</th>
+        <th>{{ t('thesis.col_evidence_against') }}</th>
+        <th>{{ t('thesis.col_graded') }}</th>
+        <th>{{ t('thesis.catalysts') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in theses %}
+        <tr>
+          <td><a href="/thesis/{{ row.thesis_id }}"><strong>{{ row.statement }}</strong></a></td>
+          <td><a href="/theme/{{ row.theme_id }}">{{ row.theme_name }}</a></td>
+          <td>
+            <span class="badge badge-{{ status_badge[row.status] }}">{{ t('thesis.status_' ~ row.status) }}</span>
+            {% if row.archived %}<span class="badge badge-neutral" data-thesis-archived>{{ t('thesis.archived') }}</span>{% endif %}
+            <span class="badge badge-{{ row.sentiment }}" data-thesis-sentiment="{{ row.sentiment }}">{{ t('thesis.sentiment_' ~ row.sentiment) }}</span>
+            <div class="entry-meta" data-thesis-owner>{{ t('thesis.owner') }}: {{ row.owner or t('thesis.no_owner') }}</div>
+            {% if row.reason %}<div class="entry-meta">{{ row.reason }}</div>{% endif %}
+            {% for polarity in row.new_evidence %}<div><span class="badge badge-warn">{{ t('thesis.new_' ~ polarity) }}</span></div>{% endfor %}
+          </td>
+          <td class="mono" data-evidence-for>{{ row.evidence_for }}</td>
+          <td class="mono" data-evidence-against>{{ row.evidence_against }}</td>
+          <td class="mono" data-predictions-graded>{{ t('thesis.graded_count', graded=row.graded, total=row.predictions) }}</td>
+          <td>
+            {% if row.catalysts %}
+              <ul class="u-m-0 u-pl-18px">
+                {% for catalyst in row.catalysts %}
+                  <li>
+                    {{ t('thesis.dated_summary', text=catalyst.event, date=catalyst.by_date) }}
+                    <div class="entry-meta">{{ t('thesis.occurred_' ~ catalyst.occurred) }}{% if catalyst.event_name %} &middot; {{ catalyst.event_name }}{% if catalyst.event_date %} ({{ catalyst.event_date }}){% endif %}{% endif %}{% if catalyst.past_due %} &middot; {{ t('thesis.past_due') }}{% endif %}</div>
+                    {{ event_marks(catalyst.marks, t) }}
+                    <div><span class="badge badge-{{ polarity_badge[catalyst.polarity] }}">{{ t('thesis.polarity_' ~ catalyst.polarity) }}</span></div>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              {{ t('common.none') }}
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endif %}

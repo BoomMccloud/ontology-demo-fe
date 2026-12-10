@@ -1,0 +1,61 @@
+{% from "partials/forecast_measurement.html" import measurement, source_link, trigger_measurement with context %}
+{% if is_company %}
+<section id="sec-house-view" class="section-block" aria-label="{{ t('entity.house_view') }}">
+  <h2>{{ t('entity.house_view') }}</h2>
+  {% if house_view %}
+    <p class="entry-meta">{{ t('entity.house_view_hint') }}</p>
+    <ul class="u-m-0 u-pl-18px">
+      {% for item in house_view %}
+        <li>
+          {% if item.sentiment %}
+            <span class="badge badge-{{ item.sentiment }}" data-house-sentiment="{{ item.sentiment }}">{{ t_enum('sentiment', item.sentiment) }}</span>
+          {% else %}
+            <span class="badge" data-house-sentiment="">{{ t('entity.house_view_no_sentiment') }}</span>
+          {% endif %}
+          <span class="mono">{{ item.count }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p data-house-empty>{{ t('entity.house_view_empty') }}</p>
+  {% endif %}
+  {% if forecast_conflicts %}
+    <h3>{{ t('entity.forecast_conflicts') }}</h3>
+    {% for pair in forecast_conflicts %}
+      <table class="catalog-table" data-forecast-conflict aria-label="{{ t('entity.forecast_conflicts') }}">
+        <thead>
+          <tr>
+            {% for forecast in pair %}
+              <th scope="col"><a href="/thesis/{{ forecast.thesis_id }}">{{ forecast.statement }}</a></th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {% for forecast in pair %}
+              <td>
+                {{ measurement(forecast.test) }}
+                {% if forecast.scenario %}<p class="entry-meta">{{ t('thesis.forecast_scenario') }}: {{ forecast.scenario }}</p>{% endif %}
+                {% if forecast.catalysts %}
+                  <ul class="u-m-0 u-pl-18px">
+                    {% for link in forecast.catalysts %}
+                      <li>
+                        <a href="/thesis/{{ forecast.thesis_id }}#catalyst-{{ link.catalyst_id }}">{{ link.event }}</a>
+                        <span class="badge">{{ t('thesis.polarity_' ~ link.polarity) }}</span>
+                        <div>{{ link.reason }}</div>
+                        <div class="entry-meta">{{ t('thesis.occurred_' ~ link.occurred) }}{% if link.event_name %} · {{ link.event_name }}{% endif %}</div>
+                        {% if link.trigger %}{{ trigger_measurement(link.trigger) }}{% endif %}
+                        {% if not link.trigger or not link.trigger.test.actuals %}{{ source_link(link.source) }}{% endif %}
+                      </li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+        </tbody>
+      </table>
+    {% endfor %}
+  {% endif %}
+</section>
+{% endif %}

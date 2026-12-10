@@ -1,0 +1,329 @@
+{% extends "layout.html" %}
+{#- The mobile company screen and its See all screens, in one response. mobile.js switches screens, filters and
+    sorts the theses, and opens a What changed row's sheet. Every value is a stored record or a fixed label. -#}
+
+{%- set ICON = {
+  'question': '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7"/><path d="M12 17h.01"/>',
+  'source': '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+  'consensus': '<path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/>',
+  'due': '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  'settle': '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  'alert': '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.5h.01"/>',
+  'pm': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  'house': '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9"/>',
+  'reject': '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  'draft': '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  'archived': '<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8M10 12h4"/>',
+} -%}
+{%- set OP = {'above': '>', 'at_least': '≥', 'below': '<', 'at_most': '≤'} -%}
+{%- set KIND_LABEL = {'alert': t('mobile.status_alert'), 'pm': t('mobile.status_pm'), 'house': t('entity.house_view'),
+                      'none': t('mobile.status_none')} -%}
+{%- set GROUP_LABEL = {'alert': t('mobile.filter_alert'), 'draft': t('mobile.filter_draft'),
+                       'open': t('thesis.status_open'), 'accept': t('mobile.filter_accept'),
+                       'reject': t('mobile.filter_reject'), 'archived': t('mobile.filter_archived')} -%}
+{%- set GROUP_ICON = {'alert': 'alert', 'draft': 'draft', 'open': 'pm', 'accept': 'house', 'reject': 'reject',
+                      'archived': 'archived'} -%}
+{#- Archived theses stay in the See all list behind their own chip; every count here leaves them out. -#}
+{%- set live_count = theses | rejectattr('archived') | list | length -%}
+{%- set WHOSE = {'pm': t('mobile.whose_pm'), 'house': t('entity.house_view'), 'none': t('mobile.whose_none'),
+                 'market': t('mobile.whose_market'), 'alert': t('mobile.status_alert')} -%}
+{%- set STANCE_LABEL = {'up': t('thesis.sentiment_positive'), 'down': t('thesis.sentiment_negative'),
+                        'mixed': t('mobile.mixed')} -%}
+
+{%- macro stance(value) -%}
+{%- if value in ('positive', 'support', 'supports') -%}up{%- elif value in ('mixed', 'neutral') -%}mixed{%- elif value -%}down{%- endif -%}
+{%- endmacro -%}
+{%- macro glyph(value) -%}
+{%- set s = stance(value) -%}
+{%- if s -%}<span class="g {{ s }}" role="img" aria-label="{{ STANCE_LABEL[s] }}">{{ {'up': '▲', 'down': '▼', 'mixed': '◆'}[s] }}</span> {% endif -%}
+{%- endmacro -%}
+{%- macro dot(kind) -%}<span class="tag {{ kind }}" role="img" aria-label="{{ WHOSE[kind] }}"></span>{%- endmacro -%}
+{%- macro icon(name, label) -%}<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="{{ label }}">{{ ICON[name] | safe }}</svg>{%- endmacro -%}
+{%- macro status_icon(color, name, label) -%}<svg class="st {{ color }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="{{ label }}">{{ ICON[name] | safe }}</svg>{%- endmacro -%}
+{%- macro bound(test) -%}{{ OP.get(test.operator, test.operator) }} {{ test.threshold }}{%- endmacro -%}
+{%- macro see_all(screen, count=None) -%}
+<button type="button" class="seeall" data-nav="{{ screen }}">{% if count is none %}{{ t('mobile.see_all') }}{% else %}{{ t('mobile.see_all_count', count=count) }}{% endif %} ›</button>
+{%- endmacro -%}
+{%- macro panel_bar(label, n='') -%}<div class="bar"><span>{{ label }}</span><span class="n">{{ n }}</span></div>{%- endmacro -%}
+{%- macro sub_head(title) -%}
+<button type="button" class="back" data-nav="company">‹ {{ entity.name }}</button>
+<div class="head"><h1>{{ title }}</h1></div>
+{%- endmacro -%}
+
+{#- A note about the company: a tap opens the desktop note reader. The title comes from the note's file. -#}
+{%- macro note_row(row, title, mark=false) -%}
+<a class="item row" href="/catalog?view=all&amp;file={{ row.file | urlencode }}"><span class="main b">
+  <span class="stmt b">{{ title }}</span>
+  <span class="sub b">{{ row.date }}{% if mark and not row.primary %} · {{ t('mobile.mentioned_in') }}{% endif %}</span>
+</span><span class="chev" aria-hidden="true">›</span></a>
+{%- endmacro -%}
+
+{#- A thesis row on the company screen: no buttons, a tap opens the thesis. -#}
+{%- macro lead_row(r) -%}
+<a class="item row k-{{ r.kind }}" href="/thesis/{{ r.thesis_id }}"><span class="main b">
+<span class="stmt b">{{ glyph(r.sentiment) }}{% if r.kind == 'house' and r.mine %}{{ dot('pm') }}{% endif %}{{ r.statement }}</span>
+{%- if r.difference and r.difference.pm_test %}
+<span class="sub b">{{ r.difference.pm_test.metric }}: {{ dot('pm') }}{{ bound(r.difference.pm_test) }}&nbsp;&nbsp;{{ dot('house') }}{{ bound(r.difference.house_test) }}</span>
+{%- endif %}</span>{{ status_icon(r.kind, r.kind, KIND_LABEL[r.kind]) }}</a>
+{%- endmacro -%}
+
+{#- What changed: a row opens its sheet. Only a suggestion swipes away, and only on this screen. -#}
+{%- macro changed_row(c) -%}
+{%- if c.kind == 'question' -%}
+{%- set q = c.question -%}
+<button type="button" class="item row" data-sheet="{{ c.key }}"><span class="main b">
+<span class="when b">{{ icon('question', t('mobile.question')) }}{{ c.date or '' }}</span>
+<span class="stmt b">{{ dot(whose.get(q.thesis_id, 'none')) }}{{ t('home.question_' ~ q.number) }}</span>
+<span class="sub b">{{ glyph(q.polarity) }}{{ q.subject }}</span></span><span class="chev" aria-hidden="true">›</span></button>
+{%- elif c.kind == 'suggestion' -%}
+{%- set s = c.suggestion -%}
+<div class="swipe" data-id="{{ s.node_id }}"><div class="under" aria-hidden="true">{{ t('mobile.dismiss') }}</div>
+<button type="button" class="item row" data-sheet="{{ c.key }}"><span class="main b">
+<span class="when b">{{ icon('source', t('home.new_evidence')) }}{{ s.date }}</span>
+<span class="clamp b">{{ s.name }}</span>
+{%- for target in s.targets %}
+<span class="sub b">{{ dot(whose.get(target.thesis_id, 'none')) }}{{ glyph(target.polarity) }}{{ target.statement }}</span>
+{%- endfor %}</span><span class="chev" aria-hidden="true">›</span></button></div>
+{%- else -%}
+<button type="button" class="item row" data-nav="market"><span class="main b">
+<span class="when b">{{ icon('consensus', t('mobile.consensus_rebuilt')) }}{{ c.date }}</span>
+<span class="b">{{ dot('market') }}{{ glyph(consensus.sentiment) }}{{ t('consensus.heading') }}</span></span><span class="chev" aria-hidden="true">›</span></button>
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro coming_row(r) -%}
+<div class="item"><div class="when">{{ icon('due', t('mobile.event_due')) }}{{ r.date }}</div>
+<div class="clamp">{{ dot(whose.get(r.thesis_id, 'none')) }}{{ glyph(r.polarity) }}{{ r.text }}</div></div>
+{%- endmacro -%}
+
+{%- macro consensus_glyph() -%}
+{%- set s = stance(consensus.sentiment) -%}
+{%- if s -%}<span role="img" aria-label="{{ STANCE_LABEL[s] }}">{{ {'up': '▲', 'down': '▼', 'mixed': '◆'}[s] }}</span>{%- endif -%}
+{%- endmacro -%}
+
+{% block title %}{{ entity.name }}{% endblock %}
+
+{% block content %}
+<section class="screen" data-screen="company">
+  <div class="head"><h1>{{ entity.name }}</h1>{% if entity.ticker %}<span class="ticker">{{ entity.ticker }}</span>{% endif %}</div>
+
+  <section class="panel lead" data-panel="theses">
+    {{ panel_bar(t('mobile.theses'), live_count or '') }}
+    <div class="body">
+      {%- if lead %}{% for r in lead[:3] %}{{ lead_row(r) }}{% endfor %}
+      {%- elif theses %}<div class="empty">{{ t('mobile.empty_theses_lead') }}</div>
+      {%- else %}<div class="empty">{{ t('mobile.empty_theses') }}</div>{% endif %}
+      {%- if theses %}{{ see_all('theses', live_count) }}{% endif %}
+    </div>
+  </section>
+
+  <section class="panel market" data-panel="market">
+    {%- if consensus %}
+    {{ panel_bar(t('consensus.heading'), consensus_glyph()) }}
+    <div class="body">
+      {%- for p in (consensus.market_theses or [consensus.summary])[:3] %}<div class="market-thesis"><span>{{ p }}</span></div>{% endfor %}
+      {{ see_all('market') }}
+    </div>
+    {%- else %}
+    {{ panel_bar(t('consensus.heading')) }}
+    <div class="body"><div class="empty">{{ t('mobile.empty_market') }}</div></div>
+    {%- endif %}
+  </section>
+
+  <section class="panel plain" data-panel="changed">
+    {{ panel_bar(t('mobile.what_changed'), changed | length or '') }}
+    <div class="body">
+      {%- for c in changed[:3] %}{{ changed_row(c) }}{% endfor %}
+      {%- if changed | length > 3 %}{{ see_all('changed', changed | length) }}{% endif %}
+      {%- if not changed %}<div class="empty">{{ t('mobile.empty_changed') }}</div>{% endif %}
+    </div>
+  </section>
+
+  <section class="panel plain" data-panel="coming">
+    {{ panel_bar(t('home.coming_up'), upcoming | length or '') }}
+    <div class="body">
+      {%- for r in upcoming[:3] %}{{ coming_row(r) }}{% endfor %}
+      {%- if upcoming | length > 3 %}{{ see_all('coming', upcoming | length) }}{% endif %}
+      {%- if not upcoming %}<div class="empty">{{ t('mobile.empty_coming') }}</div>{% endif %}
+    </div>
+  </section>
+
+  {#- Notes written from this company's page first, then notes that mention it. -#}
+  <section class="panel plain" data-panel="notes">
+    {{ panel_bar(t('nav.notes'), notes | length or '') }}
+    <div class="body">
+      {%- for row, title in notes[:3] %}{{ note_row(row, title, mark=true) }}{% endfor %}
+      {%- if notes %}{{ see_all('notes', notes | length) }}{% else %}<div class="empty">{{ t('mobile.empty_notes') }}</div>{% endif %}
+    </div>
+  </section>
+</section>
+
+<section class="screen" data-screen="theses" hidden>
+  {{ sub_head(t('mobile.theses')) }}
+  {%- if theses %}
+  <div class="controls">
+    <div class="chips">
+      <button type="button" class="chip on" data-filter="all" data-label="{{ t('mobile.filter_all') }}" aria-pressed="true">{{ t('mobile.filter_all') }} {{ live_count }}</button>
+      {%- for group, n in status_counts %}
+      <button type="button" class="chip" data-filter="{{ group }}" data-label="{{ GROUP_LABEL[group] }}" aria-pressed="false">{{ GROUP_LABEL[group] }} {{ n }}</button>
+      {%- endfor %}
+    </div>
+    <div class="chips sort"><span>{{ t('mobile.sort') }}</span>
+      <button type="button" class="chip on" data-sort="edited" aria-pressed="true">{{ t('mobile.sort_edited') }}</button>
+      <button type="button" class="chip" data-sort="created" aria-pressed="false">{{ t('mobile.sort_created') }}</button>
+      <button type="button" class="chip" data-sort="status" aria-pressed="false">{{ t('mobile.sort_status') }}</button>
+    </div>
+  </div>
+  <section class="panel lead">
+    <div class="bar"><span data-list-label>{{ t('mobile.filter_all') }}</span><span class="n" data-list-count>{{ live_count }}</span></div>
+    <div class="body thesis-list" data-sort-by="edited">
+      {%- for r in theses %}
+      {%- set color = 'none' if r.group == 'reject' else r.kind %}
+      <a class="item row k-{{ color }}" href="/thesis/{{ r.thesis_id }}" data-group="{{ r.group }}" data-edited="{{ r.updated_at }}" data-created="{{ r.created_at }}"{% if r.archived %} hidden{% endif %}><span class="main b">
+        <span class="stmt b">{{ glyph(r.sentiment) }}{{ r.statement }}</span>
+        <span class="sub b">{% if r.mine %}{{ dot('pm') }}{{ t('mobile.you') }} · {% elif r.owner %}{{ r.owner }} · {% endif %}<span class="w-edited">{{ t('mobile.edited_on', date=r.updated_at[:10]) }}</span><span class="w-created">{{ t('mobile.created_on', date=r.created_at[:10]) }}</span></span>
+      </span>{{ status_icon(color, GROUP_ICON[r.group], GROUP_LABEL[r.group]) }}</a>
+      {%- endfor %}
+    </div>
+  </section>
+  {%- else %}
+  <div class="empty">{{ t('mobile.empty_theses') }}</div>
+  {%- endif %}
+</section>
+
+<section class="screen" data-screen="notes" hidden>
+  {{ sub_head(t('nav.notes')) }}
+  {%- set primary = notes | selectattr('0.primary') | list %}
+  {%- set mentioned = notes | rejectattr('0.primary') | list %}
+  {%- if primary %}
+  <section class="panel plain">
+    {{ panel_bar(t('mobile.notes_primary'), primary | length) }}
+    <div class="body">{% for row, title in primary %}{{ note_row(row, title) }}{% endfor %}</div>
+  </section>
+  {%- endif %}
+  {%- if mentioned %}
+  <section class="panel plain">
+    {{ panel_bar(t('mobile.mentioned_in'), mentioned | length) }}
+    <div class="body">{% for row, title in mentioned %}{{ note_row(row, title) }}{% endfor %}</div>
+  </section>
+  {%- endif %}
+  {%- if not notes %}<div class="empty">{{ t('mobile.empty_notes') }}</div>{% endif %}
+</section>
+
+<section class="screen" data-screen="market" hidden>
+  {{ sub_head(t('consensus.heading')) }}
+  {%- if consensus %}
+  <section class="panel market">
+    {{ panel_bar(t('consensus.heading'), consensus_glyph()) }}
+    <div class="body"><div class="full">{{ consensus.summary }}</div></div>
+  </section>
+  <section class="panel market">
+    {{ panel_bar(t('mobile.theses'), consensus.market_theses | length or '') }}
+    <div class="body">
+      {%- for p in consensus.market_theses %}<div class="item">{{ p }}</div>{% else %}<div class="empty">{{ t('mobile.empty_stored') }}</div>{% endfor %}
+    </div>
+  </section>
+  {%- set recent_count = consensus_changes | length + (1 if consensus_recent else 0) %}
+  <section class="panel plain">
+    {{ panel_bar(t('mobile.recent_changes'), recent_count or '') }}
+    <div class="body">
+      {%- if consensus_recent %}<div class="item"><div class="when">{{ icon('consensus', t('mobile.rebuilt')) }}{{ consensus.as_of }}</div><div>{{ glyph(consensus.sentiment) }}{{ t('mobile.rebuilt') }}</div></div>{% endif %}
+      {%- for e in consensus_changes %}
+      <div class="item"><div class="when">{{ icon('source', t('mobile.supporting_record') if e.side == 'supports' else t('mobile.contradicting_record')) }}{{ e.date }}</div><div>{{ glyph(e.side) }}{{ e.name }}</div></div>
+      {%- endfor %}
+      {%- if not recent_count %}<div class="empty">{{ t('mobile.empty_changed') }}</div>{% endif %}
+    </div>
+  </section>
+  <section class="panel plain">
+    {{ panel_bar(t('mobile.earlier_versions'), prior_consensuses | length or '') }}
+    <div class="body">
+      {%- for p in prior_consensuses %}
+      <div class="item">{% if p.as_of %}<div class="when">{{ p.as_of }}</div>{% endif %}<div>{{ glyph(p.sentiment) }}<span class="clamp">{{ p.summary }}</span></div></div>
+      {%- else %}<div class="empty">{{ t('mobile.empty_stored') }}</div>{% endfor %}
+    </div>
+  </section>
+  {%- else %}
+  <div class="empty">{{ t('mobile.empty_market') }}</div>
+  {%- endif %}
+</section>
+
+<section class="screen" data-screen="changed" hidden>
+  {{ sub_head(t('mobile.what_changed')) }}
+  <section class="panel plain">
+    {{ panel_bar(t('mobile.last_30_days')) }}
+    <div class="body">
+      {%- for c in changed %}{{ changed_row(c) }}{% else %}<div class="empty">{{ t('mobile.empty_changed') }}</div>{% endfor %}
+    </div>
+  </section>
+</section>
+
+<section class="screen" data-screen="coming" hidden>
+  {{ sub_head(t('home.coming_up')) }}
+  <section class="panel plain">
+    {{ panel_bar(t('mobile.next_dates')) }}
+    <div class="body">
+      {%- for r in upcoming %}{{ coming_row(r) }}{% else %}<div class="empty">{{ t('mobile.empty_coming') }}</div>{% endfor %}
+    </div>
+  </section>
+</section>
+{% endblock %}
+
+{% block sheets %}
+{#- The Capture sheet posts and follows its job through StockEditor, the shared editor script. -#}
+<script src="/static/editor.js"></script>
+{#- New, from the bottom bar: Add a note opens the Capture sheet. Ask and Add a thesis are shown but inert,
+    because their screens don't exist yet. -#}
+<template id="sheet-new">
+<div class="grab"></div>
+<h2 id="sheet-title">{{ t('mobile.new') }}</h2>
+<button type="button" class="item row" data-sheet="note"><span class="main b"><span class="stmt b">{{ t('mobile.new_note', name=entity.name) }}</span></span></button>
+{%- for key in ('mobile.new_ask', 'mobile.new_thesis') %}
+<button type="button" class="item row" aria-disabled="true"><span class="main b"><span class="stmt b">{{ t(key, name=entity.name) }}</span></span></button>
+{%- endfor %}
+</template>
+{#- Capture: a title and the note's text. Process saves it as a new note, which queues the same processing job as
+    any note, and the sheet follows that job. The note's primary company is this page's company (company_id). -#}
+<template id="sheet-note">
+<div class="grab"></div>
+<h2 id="sheet-title">{{ t('mobile.new_note', name=entity.name) }}</h2>
+<form class="capture" data-save-url="/api/notes"
+      data-saving-label="{{ t('mobile.saving') }}" data-save-failed-label="{{ t('mobile.save_failed') }}"
+      data-processing-label="{{ t('mobile.processing') }}" data-processed-label="{{ t('mobile.processed') }}"
+      data-process-failed-label="{{ t('mobile.process_failed') }}">
+<input type="hidden" name="company_id" value="{{ entity.id }}">
+<label class="label" for="note-title">{{ t('mobile.note_title') }}</label>
+<input id="note-title" name="title" type="text" required>
+<label class="label" for="note-text">{{ t('mobile.note_text') }}</label>
+<textarea id="note-text" name="content" rows="8" required></textarea>
+<p class="sub" data-note-status role="status" aria-live="polite"></p>
+<div class="ctas"><button type="submit" class="cta primary">{{ t('mobile.process') }}</button></div>
+</form>
+</template>
+{%- for c in changed if c.kind != 'consensus' %}
+<template id="sheet-{{ c.key }}">
+<div class="grab"></div>
+{%- if c.kind == 'question' %}
+{%- set q = c.question %}
+<div class="when">{{ icon('question', t('mobile.question')) }}{{ c.date or '' }}</div>
+<h2 id="sheet-title">{{ t('home.question_' ~ q.number) }}</h2>
+<div class="label">{{ t('mobile.prediction') }}</div>
+<div class="full">{{ dot(whose.get(q.thesis_id, 'none')) }}{{ glyph(q.polarity) }}{{ q.subject }}</div>
+{%- if statements.get(q.thesis_id) %}
+<div class="label">{{ t('mobile.thesis') }}</div>
+<div class="full">{{ statements[q.thesis_id] }}</div>
+{%- endif %}
+<div class="ctas"><a class="cta primary" href="/thesis/{{ q.thesis_id }}">{{ t('mobile.answer') }}</a></div>
+{%- else %}
+{%- set s = c.suggestion %}
+<div class="when">{{ icon('source', t('home.new_evidence')) }}{{ s.date }}{% if s.author %} · {{ s.author }}{% endif %}</div>
+<h2 id="sheet-title">{{ s.name }}</h2>
+{%- if s.summary %}<div class="full">{{ s.summary }}</div>{% endif %}
+<div class="label">{{ t('mobile.suggested_link') }}</div>
+{%- for target in s.targets %}
+<div class="full">{{ dot(whose.get(target.thesis_id, 'none')) }}{{ glyph(target.polarity) }}{{ t('thesis.evidence_' ~ target.polarity) }} {{ target.statement }}</div>
+{%- endfor %}
+<div class="ctas"><button type="button" class="cta primary" aria-disabled="true">{{ t('mobile.link') }}</button><button type="button" class="cta ghost" aria-disabled="true">{{ t('mobile.dismiss') }}</button></div>
+{%- endif %}
+</template>
+{%- endfor %}
+{% endblock %}

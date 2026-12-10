@@ -1,0 +1,69 @@
+{% if consensus %}
+<section class="facet-card consensus-card" aria-label="{{ t('consensus.heading') }}">
+  <div class="entry-title-row u-bdb-1px-solid-4a453b u-pb-6px u-mb-10px">
+    <h2 class="u-bd-none u-m-0 u-p-0">{{ t('consensus.heading') }}</h2>
+    <div>
+      {% if consensus.sentiment %}
+        <span class="badge badge-{{ consensus.sentiment }}">{{ t_enum('sentiment', consensus.sentiment) }}</span>
+      {% endif %}
+      {% if consensus.support_strength %}
+        <span class="badge badge-{{ consensus.support_strength }}">{{ t('consensus.support_badge', value=t_enum('support_strength', consensus.support_strength)) }}</span>
+      {% endif %}
+      {% if consensus.conviction %}
+        <span class="badge">{{ t('consensus.conviction_badge', value=t_enum('conviction', consensus.conviction)) }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if consensus_stale %}
+    <p class="consensus-stale" data-consensus-stale>{{ t('consensus.stale') }}</p>
+  {% endif %}
+  <p class="u-m-0-0-10px">{{ consensus.summary }}</p>
+
+  {% if consensus.as_of %}
+    <div class="entry-meta u-mb-8px">
+      <strong>{{ t('consensus.synthesized_as_of') }}</strong> <span class="mono">{{ consensus.as_of }}</span>
+    </div>
+  {% endif %}
+
+  {% if consensus.market_theses %}
+    <div>
+      <strong>{{ t('consensus.theses_heading') }}</strong>
+      <ol class="market-theses-list">
+        {% for statement in consensus.market_theses %}
+          <li>{{ statement }}</li>
+        {% endfor %}
+      </ol>
+    </div>
+  {% endif %}
+
+  {% if consensus.extra_facets %}
+    <table class="catalog-table u-mt-10px">
+      <tbody>
+        {% for item in consensus.extra_facets %}
+          <tr>
+            <th class="u-w-28pct">{{ item.label }}</th>
+            <td>{{ item.value }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  {% if prior_consensuses %}
+    <details class="u-mt-10px">
+      <summary class="mono u-cursor-pointer">
+        {{ t('consensus.prior_history', count=prior_consensuses | length) }}
+      </summary>
+      <ul class="u-m-6px-0-0 u-pl-20px u-fs-0p9rem">
+        {% for old in prior_consensuses %}
+          <li>
+            <span class="badge">{{ t_enum('sentiment', old.sentiment) }}</span>
+            <span class="mono">{{ old.as_of }}</span> &mdash; {{ old.summary }}
+          </li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+</section>
+{% endif %}

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t('companies.page_title') }}{% endblock %}
+
+{% block content %}
+<h1>{{ t('rail.companies') }}</h1>
+<p class="portal-intro">{{ t('companies.page_desc') }}</p>
+
+<div class="portal-jumpbar">
+  [
+  {% if active_kind == 'companies' %}
+    <strong>{{ t('companies.tab_companies') }}</strong>
+  {% else %}
+    <a href="/companies?kind=companies">{{ t('companies.tab_companies') }}</a>
+  {% endif %}
+  |
+  {% if active_kind == 'other' %}
+    <strong>{{ t('companies.tab_other') }}</strong>
+  {% else %}
+    <a href="/companies?kind=other">{{ t('companies.tab_other') }}</a>
+  {% endif %}
+  ]
+</div>
+
+{% if active_kind == 'companies' %}
+  {% if companies %}
+    <table class="portal-table">
+      <thead>
+        <tr>
+          <th class="u-w-15pct">{{ t('home.col_ticker') }}</th>
+          <th class="u-w-30pct">{{ t('home.col_company') }}</th>
+          <th class="u-w-22pct">{{ t('companies.col_sector') }}</th>
+          <th class="u-w-18pct">{{ t('home.col_consensus') }}</th>
+          <th class="u-w-10pct u-num">{{ t('home.col_events') }}</th>
+          <th class="u-w-10pct u-num">{{ t('home.col_views') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for comp in companies %}
+          <tr>
+            <td class="mono">{{ comp.ticker or t('common.none') }}</td>
+            <td><a href="/entity/{{ comp.id }}">{{ comp.name }}</a></td>
+            <td>{{ comp.sector or t('common.none') }}</td>
+            <td>
+              {% if comp.consensus and comp.consensus.sentiment %}
+                <span class="badge badge-{{ comp.consensus.sentiment }}">{{ t_enum('sentiment', comp.consensus.sentiment) }}</span>
+              {% else %}
+                <span class="source-cite">{{ t('home.no_consensus') }}</span>
+              {% endif %}
+            </td>
+            <td class="mono u-num">{{ comp.event_count }}</td>
+            <td class="mono u-num">{{ comp.view_count }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>{{ t('home.empty_companies') }}</p>
+  {% endif %}
+{% else %}
+  {% if other_entities %}
+    <table class="portal-table">
+      <thead>
+        <tr>
+          <th class="u-w-32pct">{{ t('companies.col_entity') }}</th>
+          <th class="u-w-18pct">{{ t('companies.col_type') }}</th>
+          <th>{{ t('companies.col_details') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ent in other_entities %}
+          <tr>
+            <td><a href="/entity/{{ ent.id }}">{{ ent.name }}</a></td>
+            <td class="mono">{{ t_enum('entity_type', ent.entity_type) }}</td>
+            <td>
+              {% if ent.role %}
+                <span class="mono">{{ ent.role }}</span>{% if ent.organization %} &bull; {{ ent.organization }}{% endif %}
+              {% elif ent.organization %}
+                {{ ent.organization }}
+              {% elif ent.summary %}
+                {{ ent.summary }}
+              {% else %}
+                {{ t('common.none') }}
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>{{ t('companies.empty_other') }}</p>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t('entity.page_title', name=entity.name) }}{% endblock %}
+
+{% block content %}
+  <div id="sec-overview">
+    {% include "partials/facet_header.html" %}
+    {% include "partials/facet_company_card.html" %}
+    {% include "partials/facet_person_card.html" %}
+    {% include "partials/facet_consensus_card.html" %}
+    {% include "partials/facet_generic_table.html" %}
+  </div>
+  {% include "partials/section_consensus_evidence.html" %}
+  {% include "partials/section_house_view.html" %}
+  {% include "partials/section_pm_view.html" %}
+  {% include "partials/section_theses.html" %}
+  {% include "partials/section_themes.html" %}
+  {% include "partials/section_numbers.html" %}
+  {% include "partials/section_events.html" %}
+  {% include "partials/section_views.html" %}
+  {% if relationship_graph %}
+    <div data-relationship-graph="company-relationship-graph-data"></div>
+    <script id="company-relationship-graph-data" type="application/json">{{ relationship_graph | tojson }}</script>
+  {% endif %}
+  {% include "partials/section_related_entities.html" %}
+
+  <p class="portal-more-link">
+    <a href="/ask?context={{ page_context | urlencode }}" data-clippy-context="{{ page_context }}">{{ t('ask.link_from_entity', name=entity.name) }}</a>
+  </p>
+{% endblock %}

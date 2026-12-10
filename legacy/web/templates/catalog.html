@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t('catalog.page_title') }}{% endblock %}
+
+{% macro alpha_filter_bar(view_name, total_count, letters, current_alpha) %}
+  {% if letters | length > 1 %}
+    <div class="catalog-context-bar" aria-label="{{ t('catalog.alpha_index_label') }}">
+      <div>
+        <strong>{{ t('catalog.alpha_index_label') }}</strong>
+        {% if not current_alpha %}
+          <strong>{{ t('catalog.alpha_all', count=total_count) }}</strong>
+        {% else %}
+          <a href="/catalog?view={{ view_name }}">{{ t('catalog.alpha_all', count=total_count) }}</a>
+        {% endif %}
+        {% for letter in letters %}
+          |
+          {% if current_alpha == letter %}
+            <strong>{{ letter }}</strong>
+          {% else %}
+            <a href="/catalog?view={{ view_name }}&amp;alpha={{ letter }}" class="mono">{{ letter }}</a>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro note_state(note) %}
+  {% if note.disk_state %}
+    <span class="badge badge-warn" data-note-state="{{ note.disk_state }}">{{ t('catalog.note_' ~ note.disk_state) }}</span>
+  {% endif %}
+{% endmacro %}
+
+{% block content %}
+{% if active_note %}
+  {% include "partials/note_reader.html" %}
+{% else %}
+<h1>{{ t('catalog.heading') }}</h1>
+<p class="portal-intro">{{ t('catalog.page_desc') }}</p>
+
+{% if total_notes == 0 %}
+  <h2>{{ t('catalog.no_notes_heading') }}</h2>
+  <p>{{ t('catalog.no_notes_body') }}</p>
+{% else %}
+  <div class="portal-jumpbar" role="tablist" aria-label="{{ t('catalog.view_mode_aria') }}">
+    [
+    {% if view_mode == 'company' and not active_group and not selected_alpha %}
+      <strong>{{ t('catalog.by_company', count=company_groups | length) }}</strong>
+    {% else %}
+      <a href="/catalog?view=company">{{ t('catalog.by_company', count=company_groups | length) }}</a>
+    {% endif %}
+    |
+    {% if view_mode == 'author' and not active_group and not selected_alpha %}
+      <strong>{{ t('catalog.by_author', count=author_groups | length) }}</strong>
+    {% else %}
+      <a href="/catalog?view=author">{{ t('catalog.by_author', count=author_groups | length) }}</a>
+    {% endif %}
+    |
+    {% if view_mode == 'all' and not selected_alpha %}
+      <strong>{{ t('catalog.all_notes', count=total_notes) }}</strong>
+    {% else %}
+      <a href="/catalog?view=all">{{ t('catalog.all_notes', count=total_notes) }}</a>
+    {% endif %}
+    ]
+  </div>
+
+  {% if view_mode == 'company' and active_group %}
+    {% if active_group.entity %}
+      <div class="catalog-context-bar">
+        <div>
+          <strong>{{ active_group.entity.name }}</strong>
+          {% if active_group.entity.ticker %}<span class="mono">({{ active_group.entity.ticker }})</span>{% endif %}
+          {% if active_group.entity.consensus_sentiment %}
+            <span class="badge badge-{{ active_group.entity.consensus_sentiment }}">{{ t_enum('sentiment', active_group.entity.consensus_sentiment) }}</span>
+          {% endif %}
+          {% if active_group.entity.sector %}
+            &bull; <span class="source-cite">{{ active_group.entity.sector }}</span>
+          {% endif %}
+        </div>
+        <a href="/entity/{{ active_group.entity.id }}">{{ t('catalog.open_entity_record') }}</a>
+      </div>
+    {% endif %}
+
+    <table class="portal-table">
+      <thead>
+        <tr>
+          <th>{{ t('catalog.col_note') }}</th>
+          <th class="u-w-16pct">{{ t('catalog.col_date') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for note in visible_notes %}
+          <tr>
+            <td>
+              <a href="/catalog?view=company&amp;dir={{ active_group.key | urlencode }}{% if selected_alpha %}&amp;alpha={{ selected_alpha }}{% endif %}&amp;file={{ note.rel_path | urlencode }}">
+                <strong>{{ note.title }}</strong>
+              </a>
+              {{ note_state(note) }}
+              {% if note.excerpt %}
+                <div class="catalog-excerpt">{{ note.excerpt }}</div>
+              {% endif %}
+            </td>
+            <td class="mono catalog-nowrap">{{ note.note_date or t('common.none') }}</td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="2">{{ t('catalog.no_matching_notes') }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+  {% elif view_mode == 'company' %}
+    {{ alpha_filter_bar('company', company_groups | length, company_letters, selected_alpha) }}
+
+    <table class="portal-table" aria-label="{{ t('catalog.dirs_aria') }}">
+      <thead>
+        <tr>
+          <th>{{ t('catalog.col_company') }}</th>
+          <th class="u-w-16pct">{{ t('catalog.col_consensus') }}</th>
+          <th class="u-w-10pct">{{ t('catalog.col_notes') }}</th>
+          <th class="u-w-16pct">{{ t('catalog.col_latest') }}</th>
+          <th class="u-w-12pct">{{ t('catalog.col_profile') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for grp in filtered_company_groups %}
+          <tr>
+            <td>
+              <a href="/catalog?view=company&amp;dir={{ grp.key | urlencode }}{% if selected_alpha %}&amp;alpha={{ selected_alpha }}{% endif %}"><strong>{{ grp.dir_label }}</strong></a>
+              {% if grp.entity and grp.entity.ticker %}
+                <span class="source-cite">({{ grp.entity.ticker }})</span>
+              {% endif %}
+            </td>
+            <td class="catalog-nowrap">
+              {% if grp.entity and grp.entity.consensus_sentiment %}
+                <span class="badge badge-{{ grp.entity.consensus_sentiment }}">{{ t_enum('sentiment', grp.entity.consensus_sentiment) }}</span>
+              {% else %}
+                <span class="source-cite">{{ t('common.none') }}</span>
+              {% endif %}
+            </td>
+            <td class="mono catalog-nowrap">{{ grp.note_count }}</td>
+            <td class="mono catalog-nowrap">{{ grp.latest_date or t('common.none') }}</td>
+            <td class="catalog-nowrap">
+              {% if grp.entity %}
+                <a href="/entity/{{ grp.entity.id }}">{{ t('catalog.company_profile_link') }}</a>
+              {% else %}
+                <span class="source-cite">{{ t('common.none') }}</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="5">{{ t('catalog.no_matching_notes') }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if other_dir_groups and not selected_alpha %}
+      <h2>{{ t('catalog.other_dirs_heading') }}</h2>
+      <table class="portal-table">
+        <thead>
+          <tr>
+            <th>{{ t('catalog.col_subject') }}</th>
+            <th class="u-w-10pct">{{ t('catalog.col_notes') }}</th>
+            <th class="u-w-16pct">{{ t('catalog.col_latest') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for grp in other_dir_groups %}
+            <tr>
+              <td>
+                <a href="/catalog?view=company&amp;dir={{ grp.key | urlencode }}{% if selected_alpha %}&amp;alpha={{ selected_alpha }}{% endif %}"><strong>{{ grp.dir_label }}</strong></a>
+              </td>
+              <td class="mono catalog-nowrap">{{ grp.note_count }}</td>
+              <td class="mono catalog-nowrap">{{ grp.latest_date or t('common.none') }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+
+  {% elif view_mode == 'author' and active_group %}
+    <div class="catalog-context-bar">
+      <div>
+        <strong>{{ active_group.label }}</strong>
+        {% if active_group.id == '__unassigned__' %}
+          &bull; <span class="source-cite">{{ t('catalog.unassigned_authors_desc') }}</span>
+        {% elif active_group.get('role') or active_group.get('organization') %}
+          &bull; <span>{{ active_group.role }}{% if active_group.role and active_group.organization %} &bull; {% endif %}{{ active_group.organization }}</span>
+        {% endif %}
+      </div>
+      {% if active_group.get('entity_href') %}
+        <a href="{{ active_group.entity_href }}">{{ t('catalog.open_author_record') }}</a>
+      {% endif %}
+    </div>
+
+    <table class="portal-table">
+      <thead>
+        <tr>
+          <th class="u-w-18pct">{{ t('catalog.col_subject') }}</th>
+          <th>{{ t('catalog.col_note') }}</th>
+          <th class="u-w-14pct">{{ t('catalog.col_date') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for note in visible_notes %}
+          <tr>
+            <td>{{ note.subject_label }}</td>
+            <td>
+              <a href="/catalog?view=author&amp;author={{ active_group.id | urlencode }}{% if selected_alpha %}&amp;alpha={{ selected_alpha }}{% endif %}&amp;file={{ note.rel_path | urlencode }}">
+                <strong>{{ note.title }}</strong>
+              </a>
+              {{ note_state(note) }}
+              {% if note.excerpt %}
+                <div class="catalog-excerpt">{{ note.excerpt }}</div>
+              {% endif %}
+            </td>
+            <td class="mono catalog-nowrap">{{ note.note_date or t('common.none') }}</td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="3">{{ t('catalog.no_matching_notes') }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+  {% elif view_mode == 'author' %}
+    {{ alpha_filter_bar('author', author_groups | length, author_letters, selected_alpha) }}
+
+    {% if filtered_author_groups or (unassigned_author_notes and not selected_alpha) %}
+      <table class="portal-table">
+        <thead>
+          <tr>
+            <th>{{ t('catalog.col_author') }}</th>
+            <th>{{ t('catalog.col_role_org') }}</th>
+            <th>{{ t('catalog.col_companies') }}</th>
+            <th class="u-w-9pct">{{ t('catalog.col_notes') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for grp in filtered_author_groups %}
+            <tr>
+              <td class="catalog-nowrap">
+                <a href="/catalog?view=author&amp;author={{ grp.id | urlencode }}{% if selected_alpha %}&amp;alpha={{ selected_alpha }}{% endif %}"><strong>{{ grp.name }}</strong></a>
+              </td>
+              <td>
+                {% if grp.role or grp.organization %}
+                  {{ grp.role or t('common.none') }}{% if grp.organization %} &bull; <span class="source-cite">{{ grp.organization }}</span>{% endif %}
+                {% else %}
+                  <span class="source-cite">{{ t('common.none') }}</span>
+                {% endif %}
+              </td>
+              <td>{{ grp.companies | join(', ') }}</td>
+              <td class="mono catalog-nowrap">{{ grp.note_count }}</td>
+            </tr>
+          {% endfor %}
+          {% if unassigned_author_notes and not selected_alpha %}
+            <tr>
+              <td class="catalog-nowrap">
+                <a href="/catalog?view=author&amp;author=__unassigned__"><strong>{{ t('catalog.unassigned_authors') }}</strong></a>
+              </td>
+              <td class="source-cite">{{ t('catalog.unassigned_authors_desc') }}</td>
+              <td>{{ unassigned_companies | join(', ') }}</td>
+              <td class="mono catalog-nowrap">{{ unassigned_author_notes | length }}</td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="source-cite">{{ t('catalog.no_author_notes') }}</p>
+    {% endif %}
+
+  {% else %}
+    {{ alpha_filter_bar('all', all_notes | length, all_note_letters, selected_alpha) }}
+
+    <table class="portal-table">
+      <thead>
+        <tr>
+          <th class="u-w-18pct">{{ t('catalog.col_subject') }}</th>
+          <th>{{ t('catalog.col_note') }}</th>
+          <th class="u-w-16pct">{{ t('catalog.col_date') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for note in filtered_all_notes %}
+          <tr>
+            <td>
+              <a href="/catalog?view=company&amp;dir={{ note.folder | urlencode }}">{{ note.subject_label }}</a>
+            </td>
+            <td>
+              <a href="/catalog?view=all{% if selected_alpha %}&amp;alpha={{ selected_alpha }}{% endif %}&amp;file={{ note.rel_path | urlencode }}">
+                <strong>{{ note.title }}</strong>
+              </a>
+              {{ note_state(note) }}
+              {% if note.excerpt %}
+                <div class="catalog-excerpt">{{ note.excerpt }}</div>
+              {% endif %}
+            </td>
+            <td class="mono catalog-nowrap">{{ note.note_date or t('common.none') }}</td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="3">{{ t('catalog.no_matching_notes') }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

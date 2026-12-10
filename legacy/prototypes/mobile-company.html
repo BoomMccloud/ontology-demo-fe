@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ontalpha mobile: Company (mockup)</title>
+<!-- Mockup of /m/company/{id}. Records come only from mobile-company-data.js, written by
+     mobile_company_data.py from the ontology database. This page holds labels and layout, no facts.
+     Color says whose view a thing belongs to; stance is an arrow. -->
+<style>
+:root {
+  --bg:#EEF0F4; --card:#FFFFFF; --ink:#111827; --ink2:#6B7280; --rule:#E2E5EB; --on-bar:#0B0E14;
+  --pm:#7C6CF0; --house:#1E9FD6; --market:#D99A4E; --alert:#E5533D; --neutral:#9AA3B2;
+  --up:#0F9F6E; --down:#D9473A;
+  --sans:"Inter Tight", "Inter", system-ui, -apple-system, sans-serif;
+}
+:root[data-mode="dark"] {
+  --bg:#07090D; --card:#11151D; --ink:#E8ECF2; --ink2:#8A94A6; --rule:#1E2430; --on-bar:#07090D;
+  --pm:#A99BFF; --house:#5CC4F0; --market:#F2B266; --alert:#FF6A52; --neutral:#6B7486;
+  --up:#3FD09A; --down:#FF7A6B;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:#5b6270; font:15px/1.4 var(--sans); color:var(--ink); }
+.tools { max-width:390px; margin:12px auto 8px; display:flex; gap:8px; font-size:12px; color:#fff; align-items:center; }
+.tools select { font:inherit; }
+.phone { max-width:390px; height:844px; margin:0 auto 12px; background:var(--bg); position:relative; overflow:hidden; border-radius:28px; box-shadow:0 10px 40px rgba(0,0,0,.4); }
+.scroll { position:absolute; inset:0 0 64px 0; overflow-y:auto; padding:14px 12px 28px; }
+.head { display:flex; align-items:baseline; justify-content:space-between; padding:4px 4px 12px; }
+h1 { font-size:26px; line-height:1.1; margin:0; font-weight:700; letter-spacing:-.01em; }
+.ticker { font-size:13px; color:var(--ink2); font-weight:600; letter-spacing:.06em; }
+
+.panel { margin:0 0 12px; }
+.bar { display:flex; justify-content:space-between; align-items:center; height:26px; padding:0 12px 0 14px;
+  border-radius:13px 4px 4px 13px; color:var(--on-bar); font-size:11.5px; font-weight:750; letter-spacing:.09em; text-transform:uppercase; }
+.bar .n { font-variant-numeric:tabular-nums; }
+.body { background:var(--card); border-radius:4px 4px 12px 12px; margin-top:3px; padding:4px 14px 12px; }
+.house > .bar { background:var(--house); } .house > .body { box-shadow:inset 3px 0 0 var(--house); }
+.market > .bar { background:var(--market); } .market > .body { box-shadow:inset 3px 0 0 var(--market); }
+.alert > .bar { background:var(--alert); }  .alert > .body { box-shadow:inset 3px 0 0 var(--alert); }
+.plain > .bar { background:var(--neutral); }
+
+.item { padding:10px 0; border-bottom:1px solid var(--rule); }
+.item:last-child, .item:has(+ .seeall) { border-bottom:0; }
+.stmt { font-weight:600; }
+.sub { font-size:13px; color:var(--ink2); margin-top:2px; }
+.up::before { content:"▲ "; content:"▲ " / "Positive: "; color:var(--up); font-size:11px; }
+.down::before { content:"▼ "; content:"▼ " / "Negative: "; color:var(--down); font-size:11px; }
+.mixed::before { content:"◆ "; content:"◆ " / "Mixed: "; color:var(--market); font-size:11px; }
+.ic { width:14px; height:14px; vertical-align:-2px; margin-right:6px; color:var(--ink2); flex:none; }
+.when { display:flex; align-items:center; }
+.market-thesis { padding:9px 0; border-bottom:1px solid var(--rule); }
+.market-thesis span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.market-thesis:last-of-type { border-bottom:0; }
+.tag { display:inline-block; width:8px; height:8px; border-radius:4px; margin-right:6px; vertical-align:1px; }
+.tag.pm { background:var(--pm); } .tag.house { background:var(--house); } .tag.none { background:var(--neutral); } .tag.market { background:var(--market); } .tag.alert { background:var(--alert); }
+.vs { display:grid; grid-template-columns:4px 1fr; gap:4px 10px; padding:10px 0 4px; }
+.vs .rule { border-radius:2px; }
+.clamp { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.when { font-size:12px; font-weight:750; letter-spacing:.04em; text-transform:uppercase; color:var(--ink2); }
+
+.ctas { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+.cta { font:inherit; font-size:13px; font-weight:650; border:0; border-radius:16px; padding:7px 14px; cursor:pointer; }
+.cta.primary { color:var(--on-bar); }
+.pm .cta.primary { background:var(--pm); } .house .cta.primary { background:var(--house); }
+.market .cta.primary { background:var(--market); } .alert .cta.primary { background:var(--alert); }
+.plain .cta.primary { background:var(--ink); color:var(--bg); }
+.cta.ghost { background:transparent; color:var(--ink2); padding-left:4px; padding-right:4px; }
+.item.k-alert, .item.k-pm, .item.k-house, .item.k-none { padding-left:10px; margin-left:-14px; padding-right:0; }
+.item.k-alert { box-shadow:inset 3px 0 0 var(--alert); } .item.k-pm { box-shadow:inset 3px 0 0 var(--pm); }
+.item.k-house { box-shadow:inset 3px 0 0 var(--house); } .item.k-none { box-shadow:inset 3px 0 0 var(--neutral); }
+.item.k-alert, .item.k-pm, .item.k-house, .item.k-none { padding-left:14px; }
+.lead > .bar { background:var(--ink); color:var(--bg); }
+.lead > .body { box-shadow:none; }
+.k-alert .cta.primary { background:var(--alert); } .k-pm .cta.primary { background:var(--pm); } .k-house .cta.primary { background:var(--house); }
+.seeall { display:block; width:100%; text-align:left; font:inherit; font-size:13px; font-weight:650; color:var(--ink2); background:none; border:0; border-top:1px solid var(--rule); padding:10px 0 0; margin-top:4px; cursor:pointer; }
+.back { font:inherit; font-size:14px; font-weight:600; color:var(--ink2); background:none; border:0; padding:0 0 6px; cursor:pointer; }
+.stmt.tap { cursor:pointer; }
+.full { padding:10px 0; }
+.empty { color:var(--ink2); font-size:14px; padding:10px 0 2px; }
+
+.tabbar { position:absolute; left:0; right:0; bottom:0; height:64px; background:var(--card); border-top:1px solid var(--rule);
+  display:grid; grid-template-columns:repeat(5, 1fr); align-items:center; text-align:center; font-size:10.5px; color:var(--ink2); }
+.slot { display:flex; flex-direction:column; align-items:center; gap:2px; opacity:.5; font:inherit; color:inherit; background:none; border:0; padding:0; cursor:default; }
+.slot.on { opacity:1; color:var(--ink); cursor:pointer; } .slot.go { opacity:.8; cursor:pointer; }
+.plus { width:44px; height:44px; border-radius:22px; background:var(--ink); color:var(--bg); display:flex; align-items:center; justify-content:center; }
+.toast { position:absolute; left:16px; right:16px; bottom:76px; background:var(--ink); color:var(--bg); font-size:13px; padding:10px 12px; border-radius:10px; opacity:0; transition:opacity .2s; pointer-events:none;
+  display:flex; justify-content:space-between; align-items:center; gap:12px; z-index:30; }
+.toast.on { opacity:.95; pointer-events:auto; }
+.toast button { font:inherit; font-weight:700; color:var(--bg); background:none; border:0; cursor:pointer; padding:0; }
+
+/* Home rows: tap the row to open it; status is the left rule's color plus the icon on the right. */
+.row { display:flex; align-items:flex-start; gap:10px; cursor:pointer; }
+.row > .main { flex:1; min-width:0; }
+.st { width:18px; height:18px; flex:none; margin-top:1px; }
+.st.alert { color:var(--alert); } .st.pm { color:var(--pm); } .st.house { color:var(--house); } .st.none { color:var(--neutral); }
+.chev { color:var(--neutral); font-size:18px; line-height:1; flex:none; }
+
+/* Swipe left to dismiss a suggestion; the sheet offers the same Dismiss. */
+.swipe { position:relative; overflow:hidden; margin:0 -14px; border-bottom:1px solid var(--rule); }
+.swipe:last-child, .swipe:has(+ .seeall) { border-bottom:0; }
+.swipe .under { position:absolute; inset:0; background:var(--alert); color:#fff; font-size:13px; font-weight:700;
+  display:flex; align-items:center; justify-content:flex-end; padding-right:18px; }
+.swipe .item { position:relative; background:var(--card); padding-left:14px; padding-right:14px; border-bottom:0; touch-action:pan-y; user-select:none; }
+.swipe .item.snap { transition:transform .2s ease; }
+
+.scrim { position:absolute; inset:0; background:rgba(0,0,0,.35); opacity:0; pointer-events:none; transition:opacity .2s; z-index:20; }
+.sheet { position:absolute; left:0; right:0; bottom:0; max-height:78%; overflow-y:auto; background:var(--card); border-radius:18px 18px 0 0;
+  padding:8px 18px 24px; overscroll-behavior:contain; transform:translateY(105%); transition:transform .25s ease; z-index:21; }
+.open .scrim { opacity:1; pointer-events:auto; } .open .sheet { transform:none; }
+.grab { width:36px; height:4px; border-radius:2px; background:var(--rule); margin:0 auto 12px; }
+.sheet h2 { font-size:18px; line-height:1.25; margin:6px 0 4px; }
+.sheet .full { font-size:14.5px; }
+.sheet .ctas { margin-top:16px; }
+.sheet .cta.primary { background:var(--ink); color:var(--bg); padding:10px 20px; font-size:14px; }
+.controls { margin:0 0 12px; display:flex; flex-direction:column; gap:8px; }
+.chips { display:flex; gap:6px; overflow-x:auto; align-items:center; scrollbar-width:none; }
+.chips.sort span { font-size:12px; font-weight:650; color:var(--ink2); margin-right:2px; }
+.chip { font:inherit; font-size:13px; font-weight:600; white-space:nowrap; border:1px solid var(--rule); background:var(--card); color:var(--ink2); border-radius:15px; padding:5px 11px; cursor:pointer; }
+.chip.on { background:var(--ink); border-color:var(--ink); color:var(--bg); }
+.label { font-size:11.5px; font-weight:750; letter-spacing:.09em; text-transform:uppercase; color:var(--ink2); margin-top:14px; }
+/* Rows are buttons, so keyboards and screen readers reach them; this keeps the row look. */
+button.item { font:inherit; color:inherit; text-align:left; background:none; border:0; border-bottom:1px solid var(--rule); width:100%; }
+button.item.k-alert, button.item.k-pm, button.item.k-house, button.item.k-none { width:calc(100% + 14px); }
+:where([data-b]) { display:block; }
+:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+button.row:focus-visible, .sheet:focus-visible { outline-offset:-3px; }
+
+/* Long text: rows clamp, the sheet and detail pages show it whole. */
+.row .stmt, .row .clamp { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+.row .sub { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.head h1 { min-width:0; overflow-wrap:anywhere; } .head .ticker { flex:none; margin-left:12px; }
+/* Coverage: search field over the chips; a row's secondary line carries the market arrow, status icon and date. */
+.search { font:inherit; font-size:15px; width:100%; border:1px solid var(--rule); background:var(--card); color:var(--ink); border-radius:15px; padding:7px 12px; }
+.search::placeholder { color:var(--ink2); }
+.mk { color:var(--market); font-size:11px; margin-right:6px; }
+.sub .st { width:14px; height:14px; vertical-align:-2px; margin:0 6px 0 0; }
+.legend { max-width:390px; margin:0 auto 28px; font-size:12px; color:#fff; display:flex; gap:12px; flex-wrap:wrap; }
+.legend i { display:inline-block; width:10px; height:10px; border-radius:5px; margin-right:4px; vertical-align:-1px; }
+</style>
+</head>
+<body>
+<div class="tools">
+  <select id="co" aria-label="Company"></select>
+  <select id="pm" aria-label="PM using the app"></select>
+  <select id="mode" aria-label="Color mode"><option value="">Light</option><option value="dark">Dark</option></select>
+</div>
+<div class="phone">
+  <div class="scroll" id="screen" tabindex="-1"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="scrim" id="scrim" aria-hidden="true"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1" inert></div>
+  <nav class="tabbar">
+    <button type="button" class="slot" id="home"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
+    <button type="button" class="slot" id="coverage"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="2.6"/></svg>Coverage</button>
+    <button type="button" class="slot" style="opacity:1" id="new" aria-label="New: add a note, ask, or add a thesis"><span class="plus"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></button>
+    <button type="button" class="slot" aria-disabled="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>Notes</button>
+    <button type="button" class="slot" aria-disabled="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>Review</button>
+  </nav>
+</div>
+<div class="legend"><span><i style="background:#7C6CF0"></i>Yours</span><span><i style="background:#1E9FD6"></i>House</span><span><i style="background:#D99A4E"></i>Market</span><span><i style="background:#E5533D"></i>Clash</span><span>Thesis icon: △ differs from house · ◷ yours, undecided · ✓ house view · ⊗ rejected</span><span>Tap a row to open it; swipe a suggestion left to dismiss.</span><span>Buttons show where they would go. Today = <span id="today"></span>.</span></div>
+<script src="mobile-company-data.js"></script>
+<script>
+const D = window.MOBILE_COMPANY;
+D.companies.forEach(c => { c.theses ||= []; });   // the loader leaves out empty lists; most companies have no theses
+const OP = { above:">", at_least:"≥", below:"<", at_most:"≤" };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const short = iso => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${MON[m - 1]}${y === +D.today.slice(0, 4) ? "" : ` ${y}`}`; };
+const recent = iso => iso && iso <= D.today && (Date.parse(D.today) - Date.parse(iso)) / 864e5 <= 30;
+const stance = s => (s === "positive" || s === "support" || s === "supports") ? "up" : s === "mixed" || s === "neutral" ? "mixed" : "down";
+const GLYPH = { up:"▲", down:"▼", mixed:"◆" };
+const ICON = {
+  question:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7"/><path d="M12 17h.01"/>',
+  source:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+  consensus:'<path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/>',
+  due:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  settle:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  alert:'<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.5h.01"/>',
+  pm:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  house:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9"/>',
+  reject:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+};
+const STATUS = { alert:"Differs from house", pm:"Yours, undecided", house:"House view", none:"Thesis" };
+const st = k => `<svg class="st ${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${STATUS[k]}">${ICON[k] || ""}</svg>`;
+const ic = (name, title) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${title}">${ICON[name]}</svg>`;
+const state = { co:0, pm:"", screen:"home", from:"", gone:new Set(), sort:"edited", filter:"all", q:"", cov:"", covTop:0 };
+let sheets = {};   // sheet key -> HTML, filled while rows render
+
+const cta = (label, where, primary) => `<button class="cta ${primary ? "primary" : "ghost"}" data-go="${esc(where)}">${esc(label)}</button>`;
+const nav = (label, screen) => `<button class="seeall" data-nav="${screen}">${esc(label)} ›</button>`;
+const panel = (kind, label, n, inner) => `<section class="panel ${kind}"><div class="bar"><span>${label}</span><span class="n">${n ?? ""}</span></div><div class="body">${inner}</div></section>`;
+const capped = (rows, screen) => rows.slice(0, 3).join("") + (rows.length > 3 ? nav(`See all ${rows.length}`, screen) : "");
+const whose = t => t && state.pm && t.owner === state.pm ? "pm" : t && t.status === "accept" ? "house" : "none";
+const WHOSE = { pm:"Yours", house:"House view", none:"Other", market:"Market", alert:"Differs from house" };
+const dot = k => `<span class="tag ${k}" role="img" aria-label="${WHOSE[k]}"></span>`;
+// Row content inside a <button>: divs become block spans, since a button holds only phrasing content.
+const B = html => html.replace(/<div/g, "<span data-b").replace(/<\/div>/g, "</span>");
+const glyph = cons => `<span role="img" aria-label="${esc(cons.sentiment)}" title="${esc(cons.sentiment)}">${GLYPH[stance(cons.sentiment)]}</span>`;
+
+function model() {
+  const c = D.companies[state.co];
+  const byId = Object.fromEntries(c.theses.map(t => [t.thesis_id, t]));
+  const diffs = state.pm ? (c.differences || {})[state.pm] || [] : [];
+  const clash = new Set(diffs.map(d => d.pm.thesis_id));
+  const kind = t => clash.has(t.thesis_id) ? "alert" : state.pm && t.owner === state.pm && t.status === "open" ? "pm" : t.status === "accept" ? "house" : "none";
+  return { c, byId, diffs, kind };
+}
+
+// Home thesis row: no buttons. The whole row opens the thesis; color and icon say its status.
+function homeThesisRow(t, m) {
+  const k = m.kind(t), d = m.diffs.find(x => x.pm.thesis_id === t.thesis_id);
+  const mineInHouse = k === "house" && state.pm && t.owner === state.pm;
+  const bound = f => `${OP[f.operator] || esc(f.operator)} ${esc(f.threshold)}`;
+  const sub = d && d.pm.forecast ? `<div class="sub">${esc(d.pm.forecast.metric)}: ${dot("pm")}${bound(d.pm.forecast)}&nbsp;&nbsp;${dot("house")}${bound(d.house.forecast)}</div>` : "";
+  const where = k === "alert" ? "Both theses side by side: accept, reject or reword" : k === "pm" ? "Thesis page: evidence, promote to house" : "Thesis page, evidence first";
+  return `<button type="button" class="item row k-${k}" data-go="${esc(where)}">${B(`<div class="main"><div class="stmt ${stance(t.sentiment)}">${mineInHouse ? dot("pm") : ""}${esc(t.statement)}</div>${sub}</div>`)}${st(k)}</button>`;
+}
+
+function questionSheet(q, date, byId, ctas) {
+  return `<div class="when">${ic("question", "Question")}${date ? short(date) : ""}</div><h2 id="sheet-title">${esc(D.labels["question_" + q.number])}</h2>
+      <div class="label">Prediction</div><div class="full">${dot(whose(byId[q.thesis_id]))}<span class="${stance(q.polarity)}">${esc(q.subject)}</span></div>
+      ${byId[q.thesis_id] ? `<div class="label">Thesis</div><div class="full">${esc(byId[q.thesis_id].statement)}</div>` : ""}<div class="ctas">${ctas}</div>`;
+}
+const answerCtas = q => q.number === 4 ? cta("Yes", "Grade: came true", true) + cta("No", "Grade: did not come true", false) : cta("Answer", "Thesis page, on this question", true);
+const allQuestions = c => [...(c.home?.question_groups || []).flatMap(g => g.questions.map(q => ({ q, date:g.date }))),
+  ...(c.home?.date_questions || []).map(q => ({ q, date:q.date }))];
+
+// What changed: each row opens a sheet with what the decision needs. Only suggestions swipe away.
+function changedRows(m) {
+  const { c, byId } = m, home = c.home || {}, cons = c.consensus, rows = [];
+  const tapRow = (key, inner) => `<button type="button" class="item row" data-sheet="${key}">${B(`<div class="main">${inner}</div>`)}<span class="chev" aria-hidden="true">›</span></button>`;
+  const question = (key, q, date, ctas) => {
+    sheets[key] = questionSheet(q, date, byId, ctas);
+    rows.push(tapRow(key, `<div class="when">${ic("question", "Question")}${date ? short(date) : ""}</div>
+      <div class="stmt">${dot(whose(byId[q.thesis_id]))}${esc(D.labels["question_" + q.number])}</div><div class="sub"><span class="${stance(q.polarity)}">${esc(q.subject)}</span></div>`));
+  };
+  allQuestions(c).forEach(({ q, date }, i) => question(`q${i}`, q, date, answerCtas(q)));
+  for (const r of home.new_evidence || []) {
+    if (state.gone.has(r.node_id)) continue;
+    const targets = r.targets.map(t => `<div class="sub">${dot(whose(byId[t.thesis_id]))}<span class="${stance(t.polarity)}">${esc(t.outcome || t.statement)}</span></div>`).join("");
+    sheets["ev:" + r.node_id] = `<div class="when">${ic("source", "New evidence")}${short(r.date)}${r.author ? ` · ${esc(r.author)}` : ""}</div><h2 id="sheet-title">${esc(r.name)}</h2>
+      ${r.summary ? `<div class="full">${esc(r.summary)}</div>` : ""}
+      <div class="label">Suggested link</div>${r.targets.map(t => `<div class="full">${dot(whose(byId[t.thesis_id]))}<span class="${stance(t.polarity)}">${t.polarity === "contradicts" ? "Contradicts" : "Supports"}</span> ${esc(t.outcome || t.statement)}</div>`).join("")}
+      <div class="ctas"><button class="cta primary" data-act="link" data-id="${esc(r.node_id)}">Link</button><button class="cta ghost" data-act="dismiss" data-id="${esc(r.node_id)}">Dismiss</button></div>`;
+    rows.push(`<div class="swipe" data-id="${esc(r.node_id)}"><div class="under" aria-hidden="true">Dismiss</div>${tapRow("ev:" + r.node_id,
+      `<div class="when">${ic("source", "New evidence")}${short(r.date)}</div><div class="clamp">${esc(r.name)}</div>${targets}`)}</div>`);
+  }
+  if (cons && recent(cons.as_of)) rows.push(`
+    <button type="button" class="item row" data-nav="market">${B(`<div class="main"><div class="when">${ic("consensus", "Market consensus rebuilt")}${short(cons.as_of)}</div><div>${dot("market")}<span class="${stance(cons.sentiment)}">Market consensus</span></div></div>`)}<span class="chev" aria-hidden="true">›</span></button>`);
+  return rows;
+}
+
+function comingRows(m) {
+  return (m.c.upcoming || []).map(r => `
+    <div class="item"><div class="when">${r.date_kind === "by_date" ? ic("due", "Event due") : ic("settle", "Settle by")}${short(r.date)}</div>
+      <div class="clamp">${dot(whose(m.byId[r.thesis_id]))}<span class="${stance(r.polarity)}">${esc(r.text)}</span></div></div>`);
+}
+
+const marketThesis = t => `<div class="market-thesis"><span class="${stance(t.sentiment)}">${esc(t.statement)}</span></div>`;
+
+function marketRecent(c) {
+  return (c.consensus_evidence || []).filter(e => recent(e.date))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function companyScreen(m) {
+  const { c } = m, cons = c.consensus, out = [];
+  const order = { alert:0, pm:1, house:2, none:3 };
+  const rel = c.theses.filter(t => t.status !== "reject" && ((state.pm && t.owner === state.pm) || t.status === "accept"))
+    .sort((a, b) => order[m.kind(a)] - order[m.kind(b)]);
+  const all = c.theses.length;
+  if (rel.length) out.push(panel("lead", "Theses", all, rel.slice(0, 3).map(t => homeThesisRow(t, m)).join("") + nav(`See all ${all}`, "theses")));
+  else if (all) out.push(panel("lead", "Theses", all, `<div class="empty">None of yours or the house's</div>` + nav(`See all ${all}`, "theses")));
+
+  if (cons) {
+    const theses = cons.market_theses || [];
+    out.push(panel("market", "Market consensus", glyph(cons),
+      (theses.length ? theses.slice(0, 3).map(marketThesis).join("") : `<div class="market-thesis"><span>${esc(cons.summary)}</span></div>`) + nav("See all", "market")));
+  } else out.push(panel("market", "Market consensus", "", `<div class="empty">None yet</div>`));
+
+  const ch = changedRows(m);
+  out.push(panel("plain", "What changed", ch.length || "", capped(ch, "changed") || `<div class="empty">Nothing in the last 30 days</div>`));
+  const up = comingRows(m);
+  out.push(panel("plain", "Coming up", up.length || "", capped(up, "coming") || `<div class="empty">No dates ahead</div>`));
+  const back = { home:"Home", coverage:"Coverage" }[state.from];
+  return `${back ? `<button class="back" data-nav="${state.from}">‹ ${back}</button>` : ""}<div class="head"><h1>${esc(c.header.name)}</h1><span class="ticker">${esc(c.header.ticker || "")}</span></div>${out.join("")}`;
+}
+
+// Home is personal to the chosen PM. Mine should read a company field naming its covering PM; nothing stores that yet, so this stands in with companies where they own a thesis.
+function homeRows() {
+  const mine = D.companies.map((c, i) => ({ c, i, byId:Object.fromEntries(c.theses.map(t => [t.thesis_id, t])) }))
+    .filter(x => x.c.theses.some(t => t.owner === state.pm));
+  const tap = (attrs, inner) => `<button type="button" class="item row" ${attrs}>${B(`<div class="main">${inner}</div>`)}<span class="chev" aria-hidden="true">›</span></button>`;
+
+  // What changed: one row per company of yours with something in the last 30 days; it opens the company.
+  const changed = mine.map(x => {
+    const qs = allQuestions(x.c), ev = (x.c.home?.new_evidence || []).filter(r => recent(r.date) && !state.gone.has(r.node_id));
+    const cons = x.c.consensus && recent(x.c.consensus.as_of) ? x.c.consensus.as_of : "";
+    const parts = [qs.length && `${qs.length} question${qs.length > 1 ? "s" : ""}`, ev.length && `${ev.length} new evidence`, cons && "Market consensus rebuilt"].filter(Boolean);
+    const last = [cons, ...ev.map(r => r.date), ...qs.map(w => w.date || "")].sort().pop();
+    return parts.length && { last, html:tap(`data-company="${x.i}"`, `<div class="when">${last ? short(last) : ""}</div><div class="stmt">${esc(x.c.header.name)}</div><div class="sub">${parts.join(" · ")}</div>`) };
+  }).filter(Boolean).sort((a, b) => b.last.localeCompare(a.last)).map(r => r.html);
+
+  // Coming up: the next dates on your own theses that aren't rejected.
+  const coming = mine.flatMap(x => (x.c.upcoming || []).filter(r => x.byId[r.thesis_id]?.owner === state.pm && x.byId[r.thesis_id]?.status !== "reject").map(r => ({ r, x })))
+    .sort((a, b) => a.r.date.localeCompare(b.r.date))
+    .map(({ r, x }) => tap(`data-company="${x.i}"`, `<div class="when">${r.date_kind === "by_date" ? ic("due", "Event due") : ic("settle", "Settle by")}${short(r.date)} · ${esc(x.c.header.name)}</div>
+      <div class="clamp"><span class="${stance(r.polarity)}">${esc(r.text)}</span></div>`));
+  return { changed, coming };
+}
+const noPm = `<div class="empty">Choose who you are above to see your Home.</div>`;
+function homeScreen() {
+  const head = `<div class="head"><h1>Home</h1></div>`;
+  if (!state.pm) return head + noPm;
+  const h = homeRows();
+  return head + panel("plain", "What changed", h.changed.length || "", h.changed.join("") || `<div class="empty">Nothing in the last 30 days</div>`)
+    + panel("plain", "Coming up", h.coming.length || "", capped(h.coming, "homecoming") || `<div class="empty">No dates ahead</div>`);
+}
+// Coverage: one row per company. Mine should read a company field naming its covering PM; nothing stores that yet,
+// so, as on Home, it stands in with the companies where the chosen PM owns a thesis. With no PM chosen it shows All.
+const covFilter = () => state.cov || (state.pm ? "mine" : "all");
+function coverageStatus(c) {
+  if (state.pm && ((c.differences || {})[state.pm] || []).length) return "alert";
+  if (state.pm && c.theses.some(t => t.owner === state.pm && t.status === "open")) return "pm";
+  return c.theses.some(t => t.status === "accept") ? "house" : "";
+}
+function coverageList() {
+  const all = D.companies.map((c, i) => ({ c, i })), mine = all.filter(x => state.pm && x.c.theses.some(t => t.owner === state.pm));
+  const q = state.q.trim().toLowerCase(), f = covFilter();
+  const list = (f === "mine" ? mine : all)
+    .filter(({ c }) => !q || c.header.name.toLowerCase().includes(q) || (c.header.ticker || "").toLowerCase().includes(q))
+    .sort((a, b) => (b.c.last_change || "").localeCompare(a.c.last_change || "") || a.c.header.name.localeCompare(b.c.header.name));
+  const rows = list.map(({ c, i }) => {
+    const cons = c.consensus, k = coverageStatus(c);
+    const line = [cons && `<span class="mk" role="img" aria-label="Market: ${esc(cons.sentiment)}" title="Market: ${esc(cons.sentiment)}">${GLYPH[stance(cons.sentiment)]}</span>`,
+      k && st(k), c.last_change && short(c.last_change)].filter(Boolean).join("");
+    return `<button type="button" class="item row" data-company="${i}">${B(`<div class="main"><div class="stmt">${esc(c.header.name)}${c.header.ticker ? ` <span class="ticker">${esc(c.header.ticker)}</span>` : ""}</div>${line ? `<div class="sub">${line}</div>` : ""}</div>`)}<span class="chev" aria-hidden="true">›</span></button>`;
+  }).join("");
+  const empty = f === "mine" && !state.pm ? "Choose who you are above to see your companies."
+    : q ? "No company matches your search" : f === "mine" ? "None of yours yet" : "No companies yet";
+  return { counts:{ mine:mine.length, all:all.length }, html:panel("plain", f === "mine" ? "Mine" : "All", list.length, rows || `<div class="empty">${empty}</div>`) };
+}
+function coverageScreen() {
+  const l = coverageList(), f = covFilter();
+  const chip = (key, label) => `<button class="chip${f === key ? " on" : ""}" data-cov="${key}">${label}</button>`;
+  return `<div class="head"><h1>Coverage</h1></div><div class="controls">
+    <input type="search" class="search" id="covq" placeholder="Search name or ticker" aria-label="Search companies by name or ticker" value="${esc(state.q)}" autocomplete="off">
+    <div class="chips">${chip("mine", state.pm ? `Mine ${l.counts.mine}` : "Mine")}${chip("all", `All ${l.counts.all}`)}</div></div><div id="covlist">${l.html}</div>`;
+}
+const homeHead = title => `<button class="back" data-nav="home">‹ Home</button><div class="head"><h1>${esc(title)}</h1></div>`;
+
+function subHead(title) {
+  const c = D.companies[state.co];
+  return `<button class="back" data-nav="company">‹ ${esc(c.header.name)}</button><div class="head"><h1>${esc(title)}</h1></div>`;
+}
+
+// Theses: one list for the company. Sort by last edit, creation or status; filter by status.
+// Color and icon say the status as on home; the owner is a grey label, since color can't tell people apart.
+const STATUSES = [["alert", "Differs"], ["open", "Undecided"], ["accept", "Accepted"], ["reject", "Rejected"]];
+const SORTS = [["edited", "Last edited"], ["created", "Created"], ["status", "Status"]];
+function thesisStatus(t, m) { return m.kind(t) === "alert" ? "alert" : t.status; }
+function thesesScreen(m) {
+  const { c } = m, rank = Object.fromEntries(STATUSES.map(([k], i) => [k, i]));
+  const counts = {}; c.theses.forEach(t => { const s = thesisStatus(t, m); counts[s] = (counts[s] || 0) + 1; });
+  const chip = (group, key, label, on) => `<button class="chip${on ? " on" : ""}" data-${group}="${key}">${label}</button>`;
+  const controls = `<div class="controls"><div class="chips">${chip("filter", "all", `All ${c.theses.length}`, state.filter === "all")}${
+    STATUSES.filter(([k]) => counts[k]).map(([k, l]) => chip("filter", k, `${l} ${counts[k]}`, state.filter === k)).join("")}</div>
+    <div class="chips sort"><span>Sort</span>${SORTS.map(([k, l]) => chip("sort", k, l, state.sort === k)).join("")}</div></div>`;
+  const edited = t => t.updated_at || t.created_at || "", created = t => t.created_at || "";
+  const list = c.theses.filter(t => state.filter === "all" || thesisStatus(t, m) === state.filter).sort((a, b) =>
+    state.sort === "created" ? created(b).localeCompare(created(a)) || edited(b).localeCompare(edited(a))
+    : state.sort === "status" ? rank[thesisStatus(a, m)] - rank[thesisStatus(b, m)] || edited(b).localeCompare(edited(a))
+    : edited(b).localeCompare(edited(a)));
+  const rows = list.map(t => {
+    const s = thesisStatus(t, m), k = s === "reject" ? "none" : m.kind(t), mine = state.pm && t.owner === state.pm;
+    const icon = { alert:"alert", open:"pm", accept:"house", reject:"reject" }[s];
+    const when = state.sort === "created" ? `Created ${short(created(t).slice(0, 10))}` : edited(t) ? `Edited ${short(edited(t).slice(0, 10))}` : "";
+    const who = mine ? `${dot("pm")}You` : t.owner ? esc(t.owner) : "";
+    return `<button type="button" class="item row k-${k}" data-go="Thesis page">${B(`<div class="main"><div class="stmt ${stance(t.sentiment)}">${esc(t.statement)}</div>
+      <div class="sub">${[who, when].filter(Boolean).join(" · ")}</div></div>`)}
+      <svg class="st ${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${STATUSES.find(x => x[0] === s)[1]}">${ICON[icon]}</svg></button>`;
+  }).join("");
+  return subHead("Theses") + controls + (c.theses.length ? panel("lead", STATUSES.find(x => x[0] === state.filter)?.[1] || "All", list.length,
+    rows || `<div class="empty">None with this status</div>`) : `<div class="empty">No theses yet</div>`);
+}
+
+function marketScreen(m) {
+  const { c } = m, cons = c.consensus;
+  if (!cons) return subHead("Market consensus") + `<div class="empty">None yet</div>`;
+  const ev = marketRecent(c), out = [];
+  out.push(panel("market", "Market consensus", glyph(cons),
+    `<div class="full">${esc(cons.summary)}</div>`));
+  out.push(panel("market", "Market theses", (cons.market_theses || []).length, (cons.market_theses || []).map(t => `<div class="item ${stance(t.sentiment)}">${esc(t.statement)}</div>`).join("") || `<div class="empty">None stored</div>`));
+  const rows = [];
+  if (recent(cons.as_of)) rows.push(`<div class="item"><div class="when">${ic("consensus", "Rebuilt")}${short(cons.as_of)}</div><div class="${stance(cons.sentiment)}">Rebuilt</div></div>`);
+  ev.forEach(e => rows.push(`<div class="item"><div class="when">${ic("source", e.side === "supports" ? "Supporting record" : "Contradicting record")}${short(e.date)}</div><div class="${e.side === "supports" ? "up" : "down"}">${esc(e.name)}</div></div>`));
+  out.push(panel("plain", "Recent changes", rows.length || "", rows.join("") || `<div class="empty">Nothing in the last 30 days</div>`));
+  const prior = c.prior_consensuses || [];
+  out.push(panel("plain", "Earlier versions", prior.length || "", prior.map(p => `<div class="item"><div class="when">${short(p.as_of)}</div><div class="${stance(p.sentiment)}"><span class="clamp">${esc(p.summary)}</span></div></div>`).join("") || `<div class="empty">None stored</div>`));
+  return subHead("Market consensus") + out.join("");
+}
+
+function render() {
+  const m = model();
+  const screens = {
+    home: () => homeScreen(),
+    coverage: () => coverageScreen(),
+    homecoming: () => homeHead("Coming up") + (state.pm ? panel("plain", "Your next dates", "", homeRows().coming.join("") || `<div class="empty">No dates ahead</div>`) : noPm),
+    company: () => companyScreen(m),
+    theses: () => thesesScreen(m),
+    market: () => marketScreen(m),
+    changed: () => subHead("What changed") + panel("plain", "Last 30 days", "", changedRows(m).join("") || `<div class="empty">Nothing</div>`),
+    coming: () => subHead("Coming up") + panel("plain", "Next dates", "", comingRows(m).join("") || `<div class="empty">None</div>`),
+  };
+  const el = document.getElementById("screen"), top = el.scrollTop;
+  sheets = {}; closeSheet();
+  const name = esc(m.c.header.name), act = (label, go) => `<button type="button" class="item row" data-go="${esc(go)}">${B(`<div class="main"><div class="stmt">${label}</div></div>`)}<span class="chev" aria-hidden="true">›</span></button>`;
+  const onHome = ["home", "homecoming", "coverage"].includes(state.screen);
+  sheets.new = `<h2 id="sheet-title">New</h2>` + (onHome
+    ? act("Add a note", "Capture, then Receipt") + act("Ask about your companies", "Ask: answers from stored records, each one listed")
+    : act(`Add a note on ${name}`, "Capture, then Receipt") + act(`Ask about ${name}`, "Ask: answers from stored records, each one listed") + act(`Add a thesis on ${name}`, "Thesis sheet: owner, statement, sentiment, forecast"));
+  el.innerHTML = screens[state.screen]();
+  document.getElementById("home").classList.toggle("on", ["home", "homecoming"].includes(state.screen));
+  document.getElementById("home").classList.toggle("go", !["home", "homecoming"].includes(state.screen));
+  document.getElementById("coverage").classList.toggle("on", state.screen === "coverage");
+  document.getElementById("coverage").classList.toggle("go", state.screen !== "coverage");
+  el.scrollTop = keepScroll ? top : state.screen === "coverage" ? state.covTop : 0;
+  keepScroll = false;
+}
+let keepScroll = false;
+
+let timer;
+const phone = document.querySelector(".phone"), sheet = document.getElementById("sheet");
+function toast(text, undo) {
+  const t = document.getElementById("toast");
+  t.innerHTML = `<span>${esc(text)}</span>${undo ? `<button type="button">Undo</button>` : ""}`;
+  if (undo) t.querySelector("button").onclick = () => { undo(); t.classList.remove("on"); };
+  t.classList.add("on");
+  clearTimeout(timer); timer = setTimeout(() => t.classList.remove("on"), undo ? 4000 : 2200);
+}
+// The sheet is a modal dialog: focus moves in, the rest goes inert, Escape closes, focus returns to the row.
+const screenEl = document.getElementById("screen"), tabbar = document.querySelector(".tabbar");
+let opener = null;
+const openSheet = key => {
+  opener = document.activeElement;
+  sheet.innerHTML = `<div class="grab"></div>` + sheets[key];
+  sheet.inert = false; screenEl.inert = true; tabbar.inert = true;
+  phone.classList.add("open"); sheet.focus({ preventScroll:true });
+};
+const closeSheet = () => {
+  if (!phone.classList.contains("open")) return;
+  phone.classList.remove("open"); sheet.inert = true; screenEl.inert = false; tabbar.inert = false;
+  (opener && opener.isConnected ? opener : screenEl).focus({ preventScroll:true }); opener = null;
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+// Link or Dismiss a suggestion: in the mockup both only take the row away, with Undo.
+function settle(id, act) {
+  state.gone.add(id); closeSheet(); keepScroll = true; render();
+  if (!screenEl.contains(document.activeElement)) screenEl.focus({ preventScroll:true });
+  toast(act === "link" ? "Linked as evidence" : "Suggestion dismissed", () => { state.gone.delete(id); keepScroll = true; render(); });
+}
+document.getElementById("scrim").onclick = closeSheet;
+document.getElementById("new").onclick = () => openSheet("new");
+document.getElementById("home").onclick = () => { state.from = ""; state.screen = "home"; render(); };
+document.getElementById("coverage").onclick = () => { state.from = ""; state.screen = "coverage"; state.covTop = 0; render(); };
+sheet.addEventListener("click", e => {
+  const a = e.target.closest("[data-act]"); if (a) return settle(a.dataset.id, a.dataset.act);
+  const b = e.target.closest("[data-go]"); if (b) { closeSheet(); toast("Would open: " + b.dataset.go); }
+});
+
+let dragged = false;
+document.getElementById("screen").addEventListener("click", e => {
+  if (dragged) { dragged = false; return; }
+  const n = e.target.closest("[data-nav]");
+  if (n) { if (n.dataset.nav === "home" || n.dataset.nav === "coverage") state.from = ""; state.screen = n.dataset.nav; if (n.dataset.nav === "theses") state.filter = "all"; render(); return; }
+  const co2 = e.target.closest("[data-company]");
+  if (co2) {
+    if (state.screen === "coverage") state.covTop = screenEl.scrollTop;
+    state.co = +co2.dataset.company; co.value = co2.dataset.company; state.from = state.screen === "coverage" ? "coverage" : "home"; state.screen = "company"; render(); return;
+  }
+  const cv = e.target.closest("[data-cov]");
+  if (cv) { state.cov = cv.dataset.cov; keepScroll = true; render(); return; }
+  const f = e.target.closest("[data-filter], [data-sort]");
+  if (f) { f.dataset.filter ? state.filter = f.dataset.filter : state.sort = f.dataset.sort; keepScroll = true; render(); return; }
+  const s = e.target.closest("[data-sheet]"); if (s) return openSheet(s.dataset.sheet);
+  const b = e.target.closest("[data-go]"); if (!b) return;
+  toast("Would open: " + b.dataset.go);
+});
+
+// Coverage search: redraw only the list, so the field keeps focus while typing.
+document.getElementById("screen").addEventListener("input", e => {
+  if (e.target.id !== "covq") return;
+  state.q = e.target.value; document.getElementById("covlist").innerHTML = coverageList().html;
+});
+
+// Swipe a suggestion left past a third of the row to dismiss it.
+document.getElementById("screen").addEventListener("pointerdown", e => {
+  const wrap = e.target.closest(".swipe"); if (!wrap) return;
+  const row = wrap.querySelector(".item"), x0 = e.clientX, y0 = e.clientY;
+  let dx = 0, horizontal = null;
+  const move = ev => {
+    const mx = ev.clientX - x0, my = ev.clientY - y0;
+    if (horizontal === null && Math.abs(mx) + Math.abs(my) > 6) horizontal = Math.abs(mx) > Math.abs(my);
+    if (!horizontal) return;
+    dx = Math.min(0, mx); row.classList.remove("snap"); row.style.transform = `translateX(${dx}px)`;
+  };
+  const up = () => {
+    removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+    if (!horizontal) return;
+    dragged = true; setTimeout(() => { dragged = false; }, 0);
+    row.classList.add("snap");
+    if (dx < -wrap.offsetWidth / 3) { row.style.transform = "translateX(-100%)"; setTimeout(() => settle(wrap.dataset.id, "dismiss"), 180); }
+    else row.style.transform = "";
+  };
+  addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+});
+const co = document.getElementById("co"), pm = document.getElementById("pm");
+co.innerHTML = D.companies.map((c, i) => `<option value="${i}">${esc(c.header.name)}</option>`).join("");
+pm.innerHTML = `<option value="">No PM</option>` + [...new Set(D.companies.flatMap(c => c.pm_choices || []))].map(p => `<option>${esc(p)}</option>`).join("");
+co.onchange = e => { state.co = +e.target.value; state.from = ""; state.screen = "company"; render(); };
+pm.onchange = e => { state.pm = e.target.value; state.cov = ""; render(); };
+state.pm = pm.options[1] ? pm.options[1].value : ""; pm.value = state.pm;
+document.getElementById("mode").onchange = e => { e.target.value ? document.documentElement.dataset.mode = e.target.value : delete document.documentElement.dataset.mode; };
+document.getElementById("today").textContent = short(D.today) + " " + D.today.slice(0, 4);
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+
+{% from "partials/section_events.html" import event_marks %}
+
+{% block title %}{{ t('theme.page_title', name=theme.name) }}{% endblock %}
+
+{% block content %}
+<section class="facet-card">
+  <div class="entry-title-row">
+    <h1 class="u-m-0 u-fs-1p55rem">{{ theme.name }}</h1>
+    <div>
+      {% if stage %}
+        <span class="badge badge-{{ stage }}">{{ t('theme.stage_badge', value=t_enum('stage', stage)) }}</span>
+      {% endif %}
+    </div>
+  </div>
+  {% if theme.aliases %}
+    <div class="entry-meta">
+      <strong>{{ t('common.also_catalogued_as') }}</strong> {{ theme.aliases | join(", ") }}
+    </div>
+  {% endif %}
+  <p class="u-m-10px-0-0">{{ theme.summary }}</p>
+</section>
+
+{% with facet_table_title=t('theme.facets_heading') %}
+  {% include "partials/facet_generic_table.html" %}
+{% endwith %}
+
+{% macro company_cell(row) %}
+  <a href="/entity/{{ row.company.id }}"><strong>{{ row.company.name }}</strong></a>
+  {% if row.company.ticker %}
+    <span class="mono">({{ row.company.ticker }})</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro evidence_cell(row) %}
+  {% if row.evidence %}
+    <details>
+      <summary class="mono u-cursor-pointer">{{ t('theme.evidence_count_one' if row.evidence | length == 1 else 'theme.evidence_count_other', count=row.evidence | length) }}</summary>
+      <ul class="u-m-6px-0-0 u-pl-18px">
+        {% for item in row.evidence %}
+          <li>
+            {% if item.date %}<span class="mono">{{ item.date }}</span>{% endif %}
+            <a href="#node-{{ item.id }}">{{ item.name }}</a>
+            {% if item.sentiment %}
+              <span class="badge badge-{{ item.sentiment }}">{{ t_enum('sentiment', item.sentiment) }}</span>
+            {% endif %}
+            {{ event_marks(item.marks, t) }}
+          </li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% else %}
+    {{ t('common.none') }}
+  {% endif %}
+{% endmacro %}
+
+<div data-claim-forms data-busy-label="{{ t('thesis.saving') }}" data-queued-label="{{ t('thesis.queued') }}" data-failed-label="{{ t('thesis.failed') }}">
+{% set status_badge = {'draft': 'neutral', 'accept': 'official', 'open': 'warn', 'reject': 'danger'} %}
+{% set polarity_badge = {'support': 'positive', 'detract': 'negative'} %}
+<section id="sec-theses" class="section-block" aria-label="{{ t('theme.theses') }}">
+  <h2>{{ t('theme.theses') }} ({{ theses | length }})</h2>
+  {% if archived_count %}
+    <p class="entry-meta" data-archived-toggle>
+      {% if show_archived %}<a href="/theme/{{ theme.id }}">{{ t('thesis.hide_archived') }}</a>
+      {% else %}<a href="/theme/{{ theme.id }}?archived=1">{{ t('thesis.show_archived', count=archived_count) }}</a>{% endif %}
+    </p>
+  {% endif %}
+  {% if theses %}
+  <table class="catalog-table">
+    <thead>
+      <tr>
+        <th>{{ t('theme.col_company') }}</th>
+        <th>{{ t('thesis.heading') }}</th>
+        <th>{{ t('thesis.col_status') }}</th>
+        <th>{{ t('thesis.catalysts') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for thesis in theses %}
+        <tr>
+          <td>{{ company_cell(thesis) }}</td>
+          <td><a href="/thesis/{{ thesis.id }}"><strong>{{ thesis.statement }}</strong></a></td>
+          <td>
+            <span class="badge badge-{{ status_badge[thesis.status] }}">{{ t('thesis.status_' ~ thesis.status) }}</span>
+            {% if thesis.archived %}<span class="badge badge-neutral" data-thesis-archived>{{ t('thesis.archived') }}</span>{% endif %}
+            <span class="badge badge-{{ thesis.sentiment }}" data-thesis-sentiment="{{ thesis.sentiment }}">{{ t('thesis.sentiment_' ~ thesis.sentiment) }}</span>
+            {% if thesis.reason %}<div class="entry-meta">{{ thesis.reason }}</div>{% endif %}
+            {% for polarity in thesis.new_evidence %}<div><span class="badge badge-warn">{{ t('thesis.new_' ~ polarity) }}</span></div>{% endfor %}
+          </td>
+          <td>
+            {% if thesis.catalysts %}
+              <ul class="u-m-0 u-pl-18px">
+                {% for catalyst in thesis.catalysts %}
+                  <li>
+                    {{ t('thesis.dated_summary', text=catalyst.event, date=catalyst.by_date) }}
+                    <div class="entry-meta">{{ t('thesis.occurred_' ~ catalyst.occurred) }}{% if catalyst.event_name %} &middot; {{ catalyst.event_name }}{% if catalyst.event_date %} ({{ catalyst.event_date }}){% endif %}{% endif %}{% if catalyst.past_due %} &middot; {{ t('thesis.past_due') }}{% endif %}</div>
+                    {{ event_marks(catalyst.marks, t) }}
+                    <div><span class="badge badge-{{ polarity_badge[catalyst.polarity] }}">{{ t('thesis.polarity_' ~ catalyst.polarity) }}</span></div>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              {{ t('common.none') }}
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p>{{ t('theme.theses_empty') }}</p>
+  {% endif %}
+  {% if claim_actions %}
+    <details id="add-thesis" class="u-mt-10px"{% if selected_company %} open{% endif %}>
+      <summary class="u-cursor-pointer">{{ t('thesis.add') }}</summary>
+      <form class="note-form u-mt-10px" data-claim-kind="claim.thesis.add" data-claim-open-thesis>
+        <input type="hidden" name="theme_id" value="{{ theme.id }}">
+        <label for="new-thesis-statement">{{ t('thesis.statement') }}</label>
+        <textarea id="new-thesis-statement" name="statement" rows="2" required></textarea>
+        <label>{{ t('thesis.companies') }}
+          <select name="company_ids" multiple required size="6">
+            {% for option in company_options %}
+              <option value="{{ option.id }}"{% if option.id == selected_company %} selected{% endif %}>{{ option.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <p class="entry-meta u-m-0">{{ t('thesis.companies_hint') }}</p>
+        <label>{{ t('thesis.sentiment') }}
+          <select name="sentiment" required>
+            <option value="" disabled selected></option>
+            {% for value in ('positive', 'negative') %}
+              <option value="{{ value }}">{{ t('thesis.sentiment_' ~ value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% if team_pms %}
+        <label>{{ t('thesis.owner') }}
+          <select name="owner" required>
+            <option value="" disabled selected></option>
+            {% for name in team_pms %}
+              <option value="{{ name }}">{{ name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        <button type="submit" class="retro-btn">{{ t('thesis.add') }}</button>
+      </form>
+    </details>
+  {% endif %}
+</section>
+</div>
+
+{% if exposed_companies %}
+<section class="section-block" aria-label="{{ t('theme.exposed_companies') }}">
+  <h2>{{ t('theme.exposed_companies') }} ({{ exposed_companies | length }})</h2>
+  <table class="catalog-table">
+    <thead>
+      <tr>
+        <th>{{ t('theme.col_company') }}</th>
+        <th>{{ t('theme.col_exposure') }}</th>
+        <th>{{ t('theme.col_evidence') }}</th>
+        <th>{{ t('theme.col_thesis') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in exposed_companies %}
+        <tr>
+          <td>{{ company_cell(row) }}</td>
+          <td>
+            {% if row.exposure %}
+              <span class="badge badge-{{ row.exposure }}">{{ t_enum('sentiment', row.exposure) }}</span>
+            {% else %}
+              {{ t('common.none') }}
+            {% endif %}
+            {% if row.notes %}
+              <details class="u-mt-10px">
+                <summary class="mono u-cursor-pointer">{{ t('theme.note_count_one' if row.notes | length == 1 else 'theme.note_count_other', count=row.notes | length) }}</summary>
+                <ul class="u-m-6px-0-0 u-pl-18px">
+                  {% for note in row.notes %}
+                    <li>
+                      {% if note.sentiment %}
+                        <span class="badge badge-{{ note.sentiment }}">{{ t_enum('sentiment', note.sentiment) }}</span>
+                      {% endif %}
+                      {% if note.source.label %}
+                        <span class="source-cite">{% if note.source.exists %}<a href="/catalog?file={{ note.source.file | urlencode }}&amp;back={{ next_path | urlencode }}">{{ note.source.label }}</a>{% else %}{{ note.source.label }}{% endif %}</span>
+                      {% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              </details>
+            {% endif %}
+          </td>
+          <td>{{ evidence_cell(row) }}</td>
+          <td>
+            {% if row.suggested %}
+              <span class="badge badge-warn">{{ t('theme.suggested_candidate') }}</span>
+              {% if claim_actions %}
+                <div class="u-mt-10px"><a href="?company={{ row.company.id | urlencode }}#add-thesis">{{ t('theme.add_thesis_for_company') }}</a></div>
+              {% endif %}
+            {% else %}
+              {{ t('theme.in_a_thesis') }}
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if mentioned_companies %}
+<section class="section-block" aria-label="{{ t('theme.mentioned_companies') }}">
+  <h2>{{ t('theme.mentioned_companies') }} ({{ mentioned_companies | length }})</h2>
+  <table class="catalog-table">
+    <thead>
+      <tr>
+        <th>{{ t('theme.col_company') }}</th>
+        <th>{{ t('theme.col_evidence') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in mentioned_companies %}
+        <tr>
+          <td>{{ company_cell(row) }}</td>
+          <td>{{ evidence_cell(row) }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if not exposed_companies and not mentioned_companies %}
+<section class="section-block" aria-label="{{ t('theme.affected_companies') }}">
+  <h2>{{ t('theme.affected_companies') }} (0)</h2>
+  <p>{{ t('theme.affected_companies_empty') }}</p>
+</section>
+{% endif %}
+
+{% include "partials/section_events.html" %}
+{% include "partials/section_views.html" %}
+
+<p class="portal-more-link">
+  <a href="/ask?context={{ page_context | urlencode }}" data-clippy-context="{{ page_context }}">{{ t('ask.link_from_theme', name=theme.name) }}</a>
+</p>
+{% endblock %}
+
+{% block scripts %}
+{% if claim_actions %}<script src="/static/claims.js"></script>{% endif %}
+{% endblock %}

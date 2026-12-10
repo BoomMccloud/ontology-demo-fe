@@ -1,0 +1,36 @@
+{% if is_company and (pm_choices or pm) %}
+{% set status_badge = {'draft': 'neutral', 'accept': 'official', 'open': 'warn', 'reject': 'danger'} %}
+<section id="sec-pm-view" class="section-block" aria-label="{{ t('entity.pm_view') }}">
+  <h2>{{ t('entity.pm_view') }}{% if pm %}: {{ pm }}{% endif %}</h2>
+  <form method="get" action="/entity/{{ entity.id }}" class="u-mt-10px">
+    <label>{{ t('thesis.owner') }}
+      <select name="pm" required>
+        <option value=""{% if not pm %} selected{% endif %}></option>
+        {% for name in pm_choices %}
+          <option value="{{ name }}"{% if name == pm %} selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% if show_archived %}<input type="hidden" name="archived" value="1">{% endif %}
+    <button type="submit" class="retro-btn">{{ t('entity.pm_view_show') }}</button>
+  </form>
+  {% if not pm %}
+    <p data-pm-view-empty>{{ t('entity.pm_view_pick') }}</p>
+  {% elif pm_theses %}
+    <p class="entry-meta">{{ t('entity.pm_view_hint') }}</p>
+    <ul class="u-m-0 u-pl-18px">
+      {% for row in pm_theses %}
+        <li>
+          <a href="/thesis/{{ row.thesis_id }}"><strong>{{ row.statement }}</strong></a>
+          <span class="badge badge-{{ status_badge[row.status] }}">{{ t('thesis.status_' ~ row.status) }}</span>
+          {% if row.archived %}<span class="badge badge-neutral" data-thesis-archived>{{ t('thesis.archived') }}</span>{% endif %}
+          <span class="badge badge-{{ row.sentiment }}">{{ t('thesis.sentiment_' ~ row.sentiment) }}</span>
+          <span class="entry-meta">{{ row.theme_name }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p data-pm-view-empty>{{ t('entity.pm_view_empty') }}</p>
+  {% endif %}
+</section>
+{% endif %}

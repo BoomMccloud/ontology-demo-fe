@@ -1,0 +1,40 @@
+{% macro source_link(source) %}
+  {% if source.label %}
+    <div class="source-cite u-mt-4px">
+      {{ t('common.source') }}
+      {% if source.exists %}
+        <a href="/catalog?file={{ source.file | urlencode }}&amp;back={{ next_path | urlencode }}">{{ source.label }}</a>
+      {% else %}
+        {{ source.label }}
+      {% endif %}
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro measurement(test) %}
+  <div>{{ test.metric }} <span class="mono">{{ test.period_start }} &ndash; {{ test.period_end }}</span>{% if test.accounting_basis %} <span class="badge">{{ t_enum('accounting_basis', test.accounting_basis) }}</span>{% endif %}</div>
+  <div>{{ t('thesis.operator_' ~ test.operator) }} <span class="mono">{{ test.threshold }}</span></div>
+{% endmacro %}
+
+{% macro actuals(test) %}
+  {% if test.actuals %}
+    <ul class="u-m-0 u-pl-18px">
+      {% for row in test.actuals %}
+        <li data-observation-id="{{ row.id }}">
+          <span class="badge">{{ t_enum('observation_kind', row.kind) }}</span> <span class="mono">{{ row.value }}</span>
+          <div>{{ row.words }}</div>
+          {{ source_link(row.source) }}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endmacro %}
+
+{% macro trigger_measurement(trigger) %}
+  <div class="u-mt-10px" data-catalyst-trigger="{{ trigger.status }}">
+    <strong>{{ t('thesis.trigger_test') }}</strong>
+    <span class="badge">{{ t('thesis.trigger_' ~ trigger.status) }}</span>
+    {{ measurement(trigger.test) }}
+    {{ actuals(trigger.test) }}
+  </div>
+{% endmacro %}
