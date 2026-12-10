@@ -10,8 +10,8 @@ Ontalpha backend's JSON API. It holds no data and runs no domain rules of its ow
 | Company, and its Theses, Market consensus, What changed, Coming up and Notes screens | `GET /api/companies/{id}?pm=` |
 | Add a note (New button) | `POST /api/notes`, then `GET /api/jobs/{job_id}` until it finishes |
 
-Thesis and note detail pages aren't in the API yet, so those links open the
-backend's own pages for now.
+Thesis detail, the note reader and answering a question aren't in the API yet.
+Tapping them says so. The backend no longer serves pages of its own.
 
 ## Run it
 

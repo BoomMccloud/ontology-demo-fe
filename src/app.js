@@ -50,8 +50,8 @@ async function waitForJob(jobId, fallback) {
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
 }
-// Pages the API doesn't cover yet open on the backend's own pages.
-const backendPage = path => `${API}${path}`;
+// Screens the API doesn't cover yet (thesis detail, the note reader, answering a question) say so when tapped.
+const SOON = { thesis: "Thesis detail", note: "The note reader", answer: "Answering a question" };
 
 // ---- Fixed marks ----
 const ICON = {
@@ -92,6 +92,7 @@ const back = (href, label) => `<a class="back" href="${href}">‹ ${esc(label)}<
 const head = (title, ticker) => `<div class="head"><h1>${esc(title)}</h1>${ticker ? `<span class="ticker">${esc(ticker)}</span>` : ""}</div>`;
 const chev = `<span class="chev" aria-hidden="true">›</span>`;
 const linkRow = (href, inner, cls = "") => `<a class="item row ${cls}" href="${href}"><span class="main b">${inner}</span>${chev}</a>`;
+const soonRow = (what, id, inner, cls = "", end = chev) => `<button type="button" class="item row ${cls}" data-soon="${what}" data-id="${esc(id)}"><span class="main b">${inner}</span>${end}</button>`;
 // The API gives a note's file, not its title: show the path, so two notes with one file name differ.
 const fileTitle = file => file.replace(/\.(md|txt)$/i, "").replace(/\//g, " / ");
 
@@ -177,7 +178,7 @@ async function companyScreen(id, sub) {
         <h2 id="sheet-title">${esc(d.labels[`question_${q.number}`] || t(`home.question_${q.number}`))}</h2>
         <div class="label">${t("mobile.prediction")}</div><div class="full">${dot(whose(q.thesis_id))}${glyph(q.polarity)}${esc(q.subject)}</div>
         ${byId[q.thesis_id] ? `<div class="label">${t("mobile.thesis")}</div><div class="full">${esc(byId[q.thesis_id].statement)}</div>` : ""}
-        <div class="ctas"><a class="cta primary" href="${backendPage(`/thesis/${encodeURIComponent(q.thesis_id)}`)}">${t("mobile.answer")}</a></div>`;
+        <div class="ctas"><button type="button" class="cta primary" aria-disabled="true" data-soon="answer">${t("mobile.answer")}</button></div>`;
       return `<button type="button" class="item row" data-sheet="${key}"><span class="main b">
         <span class="when b">${icon("question", t("mobile.question"))}${esc(r.date || "")}</span>
         <span class="stmt b">${dot(whose(q.thesis_id))}${esc(d.labels[`question_${q.number}`] || "")}</span>
@@ -201,11 +202,10 @@ async function companyScreen(id, sub) {
   };
   const comingRow = r => `<div class="item"><div class="when">${icon("due", t("mobile.event_due"))}${esc(r.date)}</div>
     <div class="clamp">${dot(whose(r.thesis_id))}${glyph(r.polarity)}${esc(r.text)}</div></div>`;
-  const noteRow = (n, mark) => `<a class="item row" href="${backendPage(`/catalog?view=all&file=${encodeURIComponent(n.file)}`)}"><span class="main b">
-    <span class="stmt b">${esc(fileTitle(n.file))}</span><span class="sub b">${esc(n.date)}${mark && !n.primary ? ` · ${t("mobile.mentioned_in")}` : ""}</span></span>${chev}</a>`;
-  const thesisHref = x => backendPage(`/thesis/${encodeURIComponent(x.id)}`);
+  const noteRow = (n, mark) => soonRow("note", n.doc_id,
+    `<span class="stmt b">${esc(fileTitle(n.file))}</span><span class="sub b">${esc(n.date)}${mark && !n.primary ? ` · ${t("mobile.mentioned_in")}` : ""}</span>`);
 
-  if (sub === "theses") return subHead(t("mobile.theses")) + thesesList(d, live, thesisHref);
+  if (sub === "theses") return subHead(t("mobile.theses")) + thesesList(d, live);
   if (sub === "notes") {
     const primary = d.notes.filter(n => n.primary), mentioned = d.notes.filter(n => !n.primary);
     return subHead(t("nav.notes"))
@@ -232,9 +232,9 @@ async function companyScreen(id, sub) {
     + panel("plain", t("mobile.next_dates"), "", d.upcoming.map(comingRow).join("") || empty(t("mobile.empty_coming")));
 
   const lead = d.lead.map(tid => byId[tid]).filter(Boolean);
-  const leadRow = x => linkRow(thesisHref(x), `<span class="stmt b">${glyph(x.sentiment)}${x.kind === "house" && x.mine ? dot("pm") : ""}${esc(x.statement)}</span>
-    ${x.difference?.pm_forecast ? `<span class="sub b">${esc(x.difference.pm_forecast.metric)}: ${dot("pm")}${bound(x.difference.pm_forecast)}&nbsp;&nbsp;${dot("house")}${bound(x.difference.house_forecast)}</span>` : ""}`, `k-${x.kind}`)
-    .replace(chev, statusIcon(x.kind, x.kind, KIND_LABEL[x.kind]));
+  const leadRow = x => soonRow("thesis", x.id, `<span class="stmt b">${glyph(x.sentiment)}${x.kind === "house" && x.mine ? dot("pm") : ""}${esc(x.statement)}</span>
+    ${x.difference?.pm_forecast ? `<span class="sub b">${esc(x.difference.pm_forecast.metric)}: ${dot("pm")}${bound(x.difference.pm_forecast)}&nbsp;&nbsp;${dot("house")}${bound(x.difference.house_forecast)}</span>` : ""}`,
+    `k-${x.kind}`, statusIcon(x.kind, x.kind, KIND_LABEL[x.kind]));
   const m = d.market;
   return whoami(d.pm_choices) + back("#/coverage", t("mobile.coverage")) + head(c.name, c.ticker)
     + panel("lead", t("mobile.theses"), live.length || "",
@@ -251,7 +251,7 @@ async function companyScreen(id, sub) {
       d.notes.length ? d.notes.slice(0, 3).map(n => noteRow(n, true)).join("") + seeAll(`${base}/notes`, d.notes.length) : empty(t("mobile.empty_notes")));
 }
 
-function thesesList(d, live, thesisHref) {
+function thesesList(d, live) {
   if (!d.theses.length) return empty(t("mobile.empty_theses"));
   const counts = GROUP_ORDER.map(g => [g, d.theses.filter(x => x.group === g).length]).filter(([, n]) => n);
   const shown = (state.filter === "all" ? live : d.theses.filter(x => x.group === state.filter)).slice();
@@ -261,9 +261,9 @@ function thesesList(d, live, thesisHref) {
   const rows = shown.map(x => {
     const color = x.group === "reject" ? "none" : x.kind;
     const date = state.sort === "created" ? t("mobile.created_on", { date: x.created_at.slice(0, 10) }) : t("mobile.edited_on", { date: x.updated_at.slice(0, 10) });
-    return `<a class="item row k-${color}" href="${thesisHref(x)}"><span class="main b"><span class="stmt b">${glyph(x.sentiment)}${esc(x.statement)}</span>
-      <span class="sub b">${x.mine ? `${dot("pm")}${t("mobile.you")} · ` : x.owner ? `${esc(x.owner)} · ` : ""}${esc(date)}</span></span>
-      ${statusIcon(color, GROUP_ICON[x.group], GROUP_LABEL[x.group])}</a>`;
+    return soonRow("thesis", x.id, `<span class="stmt b">${glyph(x.sentiment)}${esc(x.statement)}</span>
+      <span class="sub b">${x.mine ? `${dot("pm")}${t("mobile.you")} · ` : x.owner ? `${esc(x.owner)} · ` : ""}${esc(date)}</span>`,
+      `k-${color}`, statusIcon(color, GROUP_ICON[x.group], GROUP_LABEL[x.group]));
   });
   const label = state.filter === "all" ? t("mobile.filter_all") : GROUP_LABEL[state.filter];
   return `<div class="controls"><div class="chips">${chip("filter", "all", `${t("mobile.filter_all")} ${live.length}`, state.filter === "all")}
@@ -361,7 +361,10 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet()
 document.getElementById("new").onclick = () => openSheet("new");
 document.getElementById("tab-home").onclick = () => { location.hash = "#/home"; };
 document.getElementById("tab-coverage").onclick = () => { location.hash = "#/coverage"; };
+// A tap on something the API doesn't cover yet says so instead of going nowhere.
+const soon = el => toast(`${SOON[el.dataset.soon] || "This"} isn't in the API yet.`);
 sheet.addEventListener("click", e => {
+  const n = e.target.closest("[data-soon]"); if (n) return soon(n);
   const h = e.target.closest("[data-hide]"); if (h) return hide(h.dataset.hide);
   const s = e.target.closest("[data-sheet]"); if (s && s.getAttribute("aria-disabled") !== "true") openSheet(s.dataset.sheet);
 });
@@ -369,6 +372,7 @@ let dragged = false;
 screenEl.addEventListener("click", e => {
   if (dragged) { dragged = false; e.preventDefault(); return; }
   const s = e.target.closest("[data-sheet]"); if (s) return openSheet(s.dataset.sheet);
+  const n = e.target.closest("[data-soon]"); if (n) return soon(n);
   const cv = e.target.closest("[data-cov]"); if (cv) { state.cov = cv.dataset.cov; return render(); }
   const f = e.target.closest("[data-filter]"); if (f) { state.filter = f.dataset.filter; return render(); }
   const so = e.target.closest("[data-sort]"); if (so) { state.sort = so.dataset.sort; return render(); }
