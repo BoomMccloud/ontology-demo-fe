@@ -47,13 +47,13 @@ async function waitForJob(jobId, fallback) {
 const OP = { above: ">", at_least: "≥", below: "<", at_most: "≤" };
 const GLYPH = { up: "▲", down: "▼", mixed: "◆" };
 const STANCE_LABEL = { up: t("thesis.sentiment_positive"), down: t("thesis.sentiment_negative"), mixed: t("mobile.mixed") };
-const stance = v => ["positive", "support", "supports"].includes(v) ? "up" : ["mixed", "neutral"].includes(v) ? "mixed" : v ? "down" : "";
+const stance = v => ["positive", "supports"].includes(v) ? "up" : ["mixed", "neutral"].includes(v) ? "mixed" : v ? "down" : "";
 const glyph = v => { const s = stance(v); return s ? `<span class="g ${s}" role="img" aria-label="${STANCE_LABEL[s]}">${GLYPH[s]}</span> ` : ""; };
 const bound = f => `${esc(f.metric)} ${OP[f.operator] || esc(f.operator)} ${esc(f.threshold)}`;
-const GROUP_LABEL = { alert: t("mobile.filter_alert"), draft: t("mobile.filter_draft"), open: t("thesis.status_open"),
+const GROUP_LABEL = { alert: t("mobile.filter_alert"), draft: t("mobile.filter_draft"), watching: t("thesis.status_watching"),
   accept: t("mobile.filter_accept"), reject: t("mobile.filter_reject"), archived: t("mobile.filter_archived") };
-const GROUP_ORDER = ["alert", "draft", "open", "accept", "reject", "archived"];
-const GROUP_PILL = { alert: "warn", draft: "", open: "brand", accept: "ok", reject: "", archived: "" };
+const GROUP_ORDER = ["alert", "draft", "watching", "accept", "reject", "archived"];
+const GROUP_PILL = { alert: "warn", draft: "", watching: "brand", accept: "ok", reject: "", archived: "" };
 const pill = (text, cls = "") => `<span class="pill ${cls}">${text}</span>`;
 const card = (title, inner, extra = "", cls = "") => `<section class="card ${cls}">${title ? `<div class="card-h"><span class="card-t">${title}</span>${extra}</div>` : ""}${inner}</section>`;
 const empty = text => `<div class="empty">${esc(text)}</div>`;

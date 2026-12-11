@@ -69,15 +69,15 @@ const ICON = {
 };
 const OP = { above: ">", at_least: "≥", below: "<", at_most: "≤" };
 const KIND_LABEL = { alert: t("mobile.status_alert"), pm: t("mobile.status_pm"), house: t("entity.house_view"), none: t("mobile.status_none") };
-const GROUP_LABEL = { alert: t("mobile.filter_alert"), draft: t("mobile.filter_draft"), open: t("thesis.status_open"),
+const GROUP_LABEL = { alert: t("mobile.filter_alert"), draft: t("mobile.filter_draft"), watching: t("thesis.status_watching"),
   accept: t("mobile.filter_accept"), reject: t("mobile.filter_reject"), archived: t("mobile.filter_archived") };
-const GROUP_ICON = { alert: "alert", draft: "draft", open: "pm", accept: "house", reject: "reject", archived: "archived" };
-const GROUP_ORDER = ["alert", "draft", "open", "accept", "reject", "archived"];
+const GROUP_ICON = { alert: "alert", draft: "draft", watching: "pm", accept: "house", reject: "reject", archived: "archived" };
+const GROUP_ORDER = ["alert", "draft", "watching", "accept", "reject", "archived"];
 const WHOSE = { pm: t("mobile.whose_pm"), house: t("entity.house_view"), none: t("mobile.whose_none"), market: t("mobile.whose_market"), alert: t("mobile.status_alert") };
 const STANCE_LABEL = { up: t("thesis.sentiment_positive"), down: t("thesis.sentiment_negative"), mixed: t("mobile.mixed") };
 const GLYPH = { up: "▲", down: "▼", mixed: "◆" };
 
-const stance = v => ["positive", "support", "supports"].includes(v) ? "up" : ["mixed", "neutral"].includes(v) ? "mixed" : v ? "down" : "";
+const stance = v => ["positive", "supports"].includes(v) ? "up" : ["mixed", "neutral"].includes(v) ? "mixed" : v ? "down" : "";
 const glyph = v => { const s = stance(v); return s ? `<span class="g ${s}" role="img" aria-label="${STANCE_LABEL[s]}">${GLYPH[s]}</span> ` : ""; };
 const dot = kind => `<span class="tag ${kind}" role="img" aria-label="${esc(WHOSE[kind])}"></span>`;
 const svg = (cls, name, label) => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${esc(label)}">${ICON[name] || ""}</svg>`;

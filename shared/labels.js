@@ -81,5 +81,5 @@ export const LABELS = {
  "thesis.evidence_supports": "Supports",
  "thesis.sentiment_negative": "Negative",
  "thesis.sentiment_positive": "Positive",
- "thesis.status_open": "Watching"
+ "thesis.status_watching": "Watching"
 };
