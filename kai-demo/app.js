@@ -2,9 +2,9 @@
 // API. Every value on screen is a record the API returned (with its id) or a fixed label. The app holds no data and
 // applies no domain rule. Where a page needs something the API doesn't return, it says which.
 import { LABELS, LANGS } from "./labels.js";
+import { esc, pickLang, translator, apiError, errorLabelKey, when, shortType, fieldRows, stance, amountFormat } from "./lib.js";
 
 const API = (window.ONTALPHA_CONFIG?.apiBase || "").replace(/\/$/, "");
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const remember = {
   get: key => { try { return localStorage.getItem(key) || ""; } catch { return ""; } },
@@ -14,23 +14,22 @@ const remember = {
 // ---- Language: ?lang= in the address, else the last choice, else the browser's language ----
 const asked = new URLSearchParams(location.search).get("lang");
 if (LANGS.includes(asked)) remember.set("ontalpha.lang", asked);
-const lang = LANGS.includes(remember.get("ontalpha.lang")) ? remember.get("ontalpha.lang")
-  : /^zh\b/i.test(navigator.language || "") ? "zh-CN" : "en";
+const lang = pickLang({ asked, remembered: remember.get("ontalpha.lang"), browser: navigator.language }, LANGS);
 document.documentElement.lang = lang;
-// A label missing in the chosen language falls back to English; an unknown {placeholder} stays as written.
-const t = (key, vars = {}) => (LABELS[lang][key] ?? LABELS.en[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+const t = translator(LABELS, lang);
+// An error in the action's own words when it has them for the API's error code (labels <scope>.<CODE>), else the API's
+// text, else the fallback.
+const errorMessage = (err, scope, fallback) => { const key = errorLabelKey(err, LABELS, scope); return key ? t(key) : err?.message || fallback; };
 
 // ---- API ----
 const cache = new Map();
-// The API's own error text: /v1 answers {error: {message}}, /api answers {detail}.
-const errorText = body => body?.error?.message || (typeof body?.detail === "string" ? body.detail : "");
 async function api(path) {
   const pm = state.pm && path.startsWith("/api/") ? `${path.includes("?") ? "&" : "?"}pm=${encodeURIComponent(state.pm)}` : "";
   const url = `${API}${path}${pm}`;
   if (!cache.has(url)) {
     cache.set(url, fetch(url).then(async r => {
       const body = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(errorText(body) || `${r.status} ${r.statusText}`);
+      if (!r.ok) throw apiError(r.status, body, `${r.status} ${r.statusText}`);
       return body;
     }).catch(err => { cache.delete(url); throw err; }));
   }
@@ -39,7 +38,7 @@ async function api(path) {
 async function postJson(path, body, fallback) {
   const r = await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const result = await r.json().catch(() => ({}));
-  if (!r.ok && !result.reply) throw new Error(errorText(result) || fallback);
+  if (!r.ok && !result.reply) throw apiError(r.status, result, fallback);
   return result;
 }
 async function waitForJob(jobId, fallback) {
@@ -57,7 +56,6 @@ async function waitForJob(jobId, fallback) {
 const OP = { above: ">", at_least: "≥", below: "<", at_most: "≤" };
 const GLYPH = { up: "▲", down: "▼", mixed: "◆" };
 const STANCE_LABEL = { up: t("thesis.sentiment_positive"), down: t("thesis.sentiment_negative"), mixed: t("mobile.mixed") };
-const stance = v => ["positive", "supports"].includes(v) ? "up" : ["mixed", "neutral"].includes(v) ? "mixed" : v ? "down" : "";
 const glyph = v => { const s = stance(v); return s ? `<span class="g ${s}" role="img" aria-label="${STANCE_LABEL[s]}">${GLYPH[s]}</span> ` : ""; };
 const bound = f => `${esc(f.metric)} ${OP[f.operator] || esc(f.operator)} ${esc(f.threshold)}`;
 const GROUP_LABEL = { alert: t("mobile.filter_alert"), draft: t("mobile.filter_draft"), watching: t("thesis.status_watching"),
@@ -65,12 +63,16 @@ const GROUP_LABEL = { alert: t("mobile.filter_alert"), draft: t("mobile.filter_d
 const GROUP_ORDER = ["alert", "draft", "watching", "accept", "reject", "archived"];
 const GROUP_PILL = { alert: "warn", draft: "", watching: "brand", accept: "ok", reject: "", archived: "" };
 const pill = (text, cls = "") => `<span class="pill ${cls}">${text}</span>`;
-const card = (title, inner, extra = "", cls = "") => `<section class="card ${cls}">${title ? `<div class="card-h"><span class="card-t">${title}</span>${extra}</div>` : ""}${inner}</section>`;
-const empty = text => `<div class="empty">${esc(text)}</div>`;
-// A sub-section inside a card: a heading with a rule under it, an optional control on its right, then its body.
-const sub = (title, inner, extra = "") => `<section class="sub"><div class="sub-h"><span>${title}</span>${extra}</div>${inner}</section>`;
+// A card: its title is the card's h2 and names it; `id` is its fixed name for tests and agents (data-testid card-<id>).
+const card = (title, inner, extra = "", cls = "", id = "") => {
+  const named = id && title ? ` aria-labelledby="h-${id}"` : "";
+  return `<section class="card ${cls}"${id ? ` data-testid="card-${id}"` : ""}${named}>${title ? `<div class="card-h"><h2 class="card-t"${id ? ` id="h-${id}"` : ""}>${title}</h2>${extra}</div>` : ""}${inner}</section>`;
+};
+const empty = text => `<div class="empty" data-testid="empty">${esc(text)}</div>`;
+// A sub-section inside a card: an h3 with a rule under it, an optional control on its right, then its body.
+const sub = (title, inner, extra = "") => `<section class="sub"><div class="sub-h"><h3>${title}</h3>${extra}</div>${inner}</section>`;
 // A part of the page the API can't fill yet: says what is missing, never invents it.
-const gap = text => `<div class="gap"><b>${t("missing")}</b> ${esc(text)}</div>`;
+const gap = text => `<div class="gap" role="note" data-testid="gap"><b>${t("missing")}</b> ${esc(text)}</div>`;
 const pageHead = (title, lead, actions = "") => `<div class="page-head"><div><h1>${title}</h1>${lead ? `<p class="lead">${esc(lead)}</p>` : ""}</div>${actions}</div>`;
 
 // ---- Navigation (Kai R0 v2's left menu, plus the Review queue) ----
@@ -111,15 +113,15 @@ async function renderChrome(home, coverage, queue) {
   const list = mine.length ? mine : coverage.companies;
   if (!list.some(c => c.id === state.cov)) state.cov = list[0]?.id || "";
   document.getElementById("cov-chips").innerHTML = list.map(c =>
-    `<button type="button" class="cov-chip${c.id === state.cov ? " on" : ""}" data-cov="${esc(c.id)}" title="${esc(c.name)}">${esc(c.ticker || c.name)}</button>`).join("")
+    `<button type="button" class="cov-chip${c.id === state.cov ? " on" : ""}" data-testid="coverage-chip" data-cov="${esc(c.id)}" aria-pressed="${c.id === state.cov}" title="${esc(c.name)}">${esc(c.ticker || c.name)}</button>`).join("")
     || `<span class="sb-note">${t("choose_pm")}</span>`;
   const badge = { home: home.changed.length, catalysts: home.upcoming.length, review: queue?.items.length };
   let last = null;
   document.getElementById("nav").innerHTML = PAGES.map(p => {
     const head = p.group && p.group !== last ? `<div class="sb-group">${t(p.group)}</div>` : "";
     last = p.group;
-    return `${head}<a class="nav-item${p.id === state.page ? " on" : ""}" href="#/${p.id}"${p.id === state.page ? ' aria-current="page"' : ""}>
-      <span>${t(`page.${p.id}`)}</span>${badge[p.id] ? `<span class="nav-badge">${badge[p.id]}</span>` : ""}</a>`;
+    return `${head}<a class="nav-item${p.id === state.page ? " on" : ""}" href="#/${p.id}" data-testid="nav-${p.id}"${p.id === state.page ? ' aria-current="page"' : ""}>
+      <span>${t(`page.${p.id}`)}</span>${badge[p.id] ? `<span class="nav-badge" data-testid="nav-badge">${badge[p.id]}</span>` : ""}</a>`;
   }).join("");
 }
 
@@ -146,27 +148,27 @@ async function homePage(home, queue) {
   const ix = `<div class="sub-tabs"><button type="button" class="sub-tab on">${t("home.ask")}</button>`
     + `<button type="button" class="sub-tab" aria-disabled="true" data-soon="${esc(t("soon.skill"))}">${t("home.ix_skill")}</button>`
     + `<button type="button" class="sub-tab" aria-disabled="true" data-soon="${esc(t("soon.feedback"))}">${t("home.ix_feedback")}</button></div>`;
-  const link = (href, key) => `<a class="btn btn-sm" href="${href}">${t(key)}</a>`;
-  return pageHead(t("page.home"), t("lead.home"), `<div class="actions"><button type="button" class="btn" data-refresh>${t("home.refresh")}</button></div>`)
+  const link = (href, key, id) => `<a class="btn btn-sm" href="${href}" data-testid="${id}">${t(key)}</a>`;
+  return pageHead(t("page.home"), t("lead.home"), `<div class="actions"><button type="button" class="btn" data-refresh data-testid="refresh">${t("home.refresh")}</button></div>`)
     + `<div class="grid-2">`
     + card(`① ${t("home.todo")}`, `<div class="grid-3 inner">`
       + sub(t("home.catalyst_calendar"), (todo ? `<div class="sub-l">${t("mobile.question")}</div>${todo}<div class="sub-l">${t("home.coming_up")}</div>` : "")
         + (coming || empty(t("mobile.empty_coming"))))
       + sub(t("home.meetings"), meetings)
       + sub(t("home.pm_tasks"), gap(t("gap.pm_tasks")))
-      + `</div>`, "", "span")
+      + `</div>`, "", "span", "home-todo")
     + card(`② ${t("home.new_info")}`,
       sub(t("home.unreviewed"), !queue ? gap(t("home.queue_failed"))
           : queue.items.length ? queue.items.slice(0, 5).map(queueRow).join("")
-            + (queue.items.length > 5 ? `<div class="meta">${t("home.more_in_queue", { count: queue.items.length - 5 })}</div>` : "")
+            + (queue.items.length > 5 ? `<div class="meta" data-testid="queue-more">${t("home.more_in_queue", { count: queue.items.length - 5 })}</div>` : "")
           : empty(t("queue.none")), queue ? pill(queue.items.length) : "")
       + sub(t("mobile.what_changed"), changed || empty(t("mobile.empty_changed")), pill(t("mobile.last_30_days"))),
-      link("#/review", "home.go_review"))
-    + card(`③ ${t("home.open_views")}`, gap(t("gap.home_open_views")), link("#/delta", "home.go_handle"))
-    + card(`④ ${t("home.price_moves")}`, gap(t("gap.price_moves")))
+      link("#/review", "home.go_review", "home-go-review"), "", "home-new-info")
+    + card(`③ ${t("home.open_views")}`, gap(t("gap.home_open_views")), link("#/delta", "home.go_handle", "home-go-delta"), "", "home-open-views")
+    + card(`④ ${t("home.price_moves")}`, gap(t("gap.price_moves")), "", "", "home-price-moves")
     + card(`⑤ ${t("home.interact")}`, ix + `<p class="meta">${t("desktop.ask_hint")}</p>
-        <form class="ask-inline" id="home-ask"><textarea class="textarea" name="q" rows="3" aria-label="${esc(t("aria.question"))}"></textarea>
-        <div class="right"><button type="submit" class="btn btn-brand">${t("desktop.send")}</button></div></form>`, soonCheck(t("common.dry_run"), "soon.dry_run"))
+        <form class="ask-inline" id="home-ask" data-testid="home-ask"><textarea class="textarea" name="q" rows="3" aria-label="${esc(t("aria.question"))}"></textarea>
+        <div class="right"><button type="submit" class="btn btn-brand">${t("desktop.send")}</button></div></form>`, soonCheck(t("common.dry_run"), "soon.dry_run"), "", "home-interact")
     + `</div>`;
 }
 
@@ -178,55 +180,45 @@ const soonField = (field, key) => `<span class="soon" data-soon="${esc(t(key))}"
 
 function libraryPage(queue) {
   const actions = `<div class="actions">${soonBtn(t("library.connectors"), "soon.connectors")}`
-    + `<button type="button" class="btn" data-intake="page">${t("library.new_page")}</button>`
-    + `${soonBtn(t("library.new_folder"), "soon.new_folder")}<button type="button" class="btn btn-brand" data-intake="upload">${t("library.upload")}</button></div>`;
+    + `<button type="button" class="btn" data-intake="page" data-testid="intake-page">${t("library.new_page")}</button>`
+    + `${soonBtn(t("library.new_folder"), "soon.new_folder")}<button type="button" class="btn btn-brand" data-intake="upload" data-testid="intake-upload">${t("library.upload")}</button></div>`;
   return pageHead(t("page.library"), t("lead.library"), actions)
     + `<div class="lib-frame">`
     + card("", sub(t("library.libraries"),
         soonField(`<select class="sel" disabled><option>${t("library.all_libraries")}</option></select>`, "soon.library_scope")
         + soonField(`<input class="input" disabled placeholder="${esc(t("library.search"))}">`, "soon.search")
         + `<div class="side-links"><a class="side-link on" href="#/library">${t("library.all")}</a>
-          <a class="side-link" href="#/review">${t("library.inbox")}${queue?.items.length ? ` ${pill(queue.items.length, "brand")}` : ""}</a>
+          <a class="side-link" href="#/review" data-testid="library-inbox">${t("library.inbox")}${queue?.items.length ? ` ${pill(queue.items.length, "brand")}` : ""}</a>
           <span class="side-link off" data-soon="${esc(t("soon.archived"))}">${t("library.archived")}</span>
           <a class="side-link" href="#/semantics">${t("page.semantics")} ↗</a></div>`)
-      + sub(t("library.folder_list"), gap(t("gap.library_folders")), soonBtn(t("library.new"), "soon.new_folder", "btn-sm")))
+      + sub(t("library.folder_list"), gap(t("gap.library_folders")), soonBtn(t("library.new"), "soon.new_folder", "btn-sm")), "", "", "library-nav")
     + card(t("library.all"),
       gap(t("gap.library_sources"))
-      + gap(t("gap.library_source_detail")))
+      + gap(t("gap.library_source_detail")), "", "", "library-sources")
     + `</div>`;
 }
 
 // Review queue: what the models proposed, waiting outside the ontology (GET /v1/review-queue). A researcher accepts
 // or discards each item (POST /v1/review-queue/{id}/accept or /discard); agents use the same path through MCP.
 const REVIEW_KINDS = [["all", ""], ["record", "REVIEW_ITEM_KIND_RECORD"], ["classification", "REVIEW_ITEM_KIND_CLASSIFICATION"]];
-const shortType = name => String(name || "").split(".").pop();
-// The proposed message's fields as returned, a nested field by its path.
-const fieldRows = (obj, prefix = "") => Object.entries(obj || {}).flatMap(([k, v]) =>
-  v && typeof v === "object" && !Array.isArray(v) ? fieldRows(v, `${prefix}${k}.`)
-    : [[`${prefix}${k}`, Array.isArray(v) ? v.map(x => typeof x === "object" ? JSON.stringify(x) : x).join(", ") : v]]);
-// A moment from the API (ISO 8601 with its UTC offset) in the reader's local time, e.g. 2026-12-15 19:42.
-const pad = n => String(n).padStart(2, "0");
-const when = iso => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? String(iso || "")
-    : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
+const kindOf = it => it.kind === "REVIEW_ITEM_KIND_CLASSIFICATION" ? "classification" : "record";
 // One queue item on Home: its type, kind and first fields, linking to the Review queue page.
-const queueRow = it => `<a class="row click" href="#/review"><div class="row-h"><b>${esc(shortType(it.message_type))}</b>`
-  + `${pill(t(it.kind === "REVIEW_ITEM_KIND_CLASSIFICATION" ? "queue.kind_classification" : "queue.kind_record"), it.kind === "REVIEW_ITEM_KIND_CLASSIFICATION" ? "" : "brand")}</div>`
+const queueRow = it => `<a class="row click" href="#/review" data-testid="queue-row" data-item="${esc(it.item_id)}" data-kind="${kindOf(it)}"><div class="row-h"><b>${esc(shortType(it.message_type))}</b>`
+  + `${pill(t(`queue.kind_${kindOf(it)}`), kindOf(it) === "record" ? "brand" : "")}</div>`
   + `<div class="meta">${esc(fieldRows(it.message).slice(0, 2).map(([k, v]) => `${k}: ${v}`).join(" · "))}</div></a>`;
+// One pending item on the Review queue page, an article named by its type, with its reason, Accept and Discard.
 function reviewItem(it) {
-  const kind = it.kind === "REVIEW_ITEM_KIND_CLASSIFICATION" ? "classification" : "record";
+  const kind = kindOf(it), id = esc(it.item_id);
   const fields = fieldRows(it.message).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
-  return `<div class="row review-item" data-item="${esc(it.item_id)}">
-    <div class="row-h"><b>${esc(shortType(it.message_type))}</b><span class="actions tight">${pill(t(`queue.kind_${kind}`), kind === "record" ? "brand" : "")}${it.needs_analyst ? pill(t("queue.needs_analyst"), "warn") : ""}</span></div>
+  return `<article class="row review-item" data-testid="review-item" data-item="${id}" data-kind="${kind}" aria-labelledby="ri-${id}">
+    <div class="row-h"><b id="ri-${id}">${esc(shortType(it.message_type))}</b><span class="actions tight">${pill(t(`queue.kind_${kind}`), kind === "record" ? "brand" : "")}${it.needs_analyst ? pill(t("queue.needs_analyst"), "warn") : ""}</span></div>
     ${fields ? `<dl class="fields">${fields}</dl>` : ""}
     ${it.needs_analyst && it.analyst_reason ? `<div class="meta">${esc(it.analyst_reason)}</div>` : ""}
     <div class="meta">${esc(t("queue.proposed_by", { who: it.proposed_by, when: when(it.recorded_at) }))}</div>
-    <div class="verdict"><input class="input" name="reason" maxlength="2000" placeholder="${esc(t("queue.reason"))}" aria-label="${esc(t("queue.reason"))}">
-      <button type="button" class="btn btn-sm btn-brand" data-decide="accept">${t("queue.accept")}</button>
-      <button type="button" class="btn btn-sm" data-decide="discard">${t("queue.discard")}</button></div>
-  </div>`;
+    <div class="verdict"><input class="input" name="reason" maxlength="2000" data-testid="reason" placeholder="${esc(t("queue.reason"))}" aria-label="${esc(t("queue.reason"))}">
+      <button type="button" class="btn btn-sm btn-brand" data-decide="accept" data-testid="accept">${t("queue.accept")}</button>
+      <button type="button" class="btn btn-sm" data-decide="discard" data-testid="discard">${t("queue.discard")}</button></div>
+  </article>`;
 }
 async function reviewQueuePage() {
   const kind = (REVIEW_KINDS.find(([k]) => k === state.reviewKind) || REVIEW_KINDS[0])[1];
@@ -235,15 +227,15 @@ async function reviewQueuePage() {
     api("/v1/review-queue?unclassified=true"),
   ]);
   const tabs = `<div class="sub-tabs chips">${REVIEW_KINDS.map(([k]) =>
-    `<button type="button" class="sub-tab${(state.reviewKind || "all") === k ? " on" : ""}" data-review-kind="${k}">${t(`queue.kinds_${k}`)}</button>`).join("")}</div>`;
+    `<button type="button" class="sub-tab${(state.reviewKind || "all") === k ? " on" : ""}" data-review-kind="${k}" data-testid="review-kind-${k}">${t(`queue.kinds_${k}`)}</button>`).join("")}</div>`;
   const sources = unclassified.unclassified_sources || [];
   return pageHead(t("page.review"), t("lead.review_queue"))
     + card(t("queue.pending"), tabs
         + (queue.items.length ? queue.items.map(reviewItem).join("") : empty(t("queue.none")))
-        + gap(t("gap.queue_source_text")), pill(queue.items.length))
+        + gap(t("gap.queue_source_text")), pill(queue.items.length), "", "review-pending")
     + card(t("queue.unclassified"), sources.length
-        ? sources.map(s => `<div class="row"><div class="row-h"><b>${esc(s.title || s.source_id)}</b><span class="meta">${esc(when(s.recorded_at))}</span></div></div>`).join("")
-        : empty(t("queue.unclassified_none")), pill(sources.length));
+        ? sources.map(s => `<div class="row" data-testid="unclassified-source" data-source="${esc(s.source_id)}"><div class="row-h"><b>${esc(s.title || s.source_id)}</b><span class="meta">${esc(when(s.recorded_at))}</span></div></div>`).join("")
+        : empty(t("queue.unclassified_none")), pill(sources.length), "", "review-unclassified");
 }
 
 const soonCheck = (label, key) => `<label class="soon-check" data-soon="${esc(t(key))}"><input type="checkbox" disabled> ${label}</label>`;
@@ -260,16 +252,16 @@ function deltaPage() {
     narrative: gap(t("gap.delta_narrative")),
     catalyst: gap(t("gap.delta_catalyst")),
     watch: gap(t("gap.delta_watch")),
-    files: card("", `<p class="meta">${t("delta.files_hint")}</p><div class="actions"><a class="btn" href="#/review">${t("page.review")}</a></div>`),
+    files: card("", `<p class="meta">${t("delta.files_hint")}</p><div class="actions"><a class="btn" href="#/review">${t("page.review")}</a></div>`, "", "", "delta-panel"),
   }[state.deltaTab] || "";
-  const panel = state.deltaTab === "files" ? body : card("", body);
+  const panel = state.deltaTab === "files" ? body : card("", body, "", "", "delta-panel");
   const actions = `<div class="actions">${soonCheck(t("delta.show_handled"), "soon.show_handled")}${soonCheck(t("common.dry_run"), "soon.dry_run")}`
-    + `<button type="button" class="btn btn-brand" data-intake="upload">${t("delta.import")}</button></div>`;
+    + `<button type="button" class="btn btn-brand" data-intake="upload" data-testid="intake-upload">${t("delta.import")}</button></div>`;
   const kpis = ["attr", "narrative", "catalyst", "watch"].map(k =>
     `<button type="button" class="kpi" aria-disabled="true" data-soon="${esc(t("soon.delta_counts"))}"><span class="kpi-v">—</span><span class="kpi-l">${t(`delta.kpi_${k}`)}</span></button>`).join("");
   return pageHead(t("page.delta"), t("lead.delta"), actions)
     + `<div class="kpis">${kpis}</div>`
-    + `<div class="sub-tabs">${DELTA_TABS.map(k => `<button type="button" class="sub-tab${state.deltaTab === k ? " on" : ""}" data-delta-tab="${k}">${t(`delta.${k}`)}</button>`).join("")}</div>`
+    + `<div class="sub-tabs">${DELTA_TABS.map(k => `<button type="button" class="sub-tab${state.deltaTab === k ? " on" : ""}" data-delta-tab="${k}" data-testid="delta-tab-${k}">${t(`delta.${k}`)}</button>`).join("")}</div>`
     + panel;
 }
 
@@ -277,13 +269,13 @@ function semanticsPage() {
   const actions = `<div class="actions">${soonBtn(t("semantics.add_edge"), "soon.add_edge")}${soonBtn(t("semantics.run_impact"), "soon.run_impact", "btn-brand")}</div>`;
   return pageHead(t("page.semantics"), t("lead.semantics"), actions)
     + `<div class="lib-frame">`
-    + card(t("semantics.tree"), gap(t("gap.semantics_tree")))
+    + card(t("semantics.tree"), gap(t("gap.semantics_tree")), "", "", "semantics-tree")
     + `<div>`
-    + card(t("semantics.splc"), gap(t("gap.semantics_splc")))
+    + card(t("semantics.splc"), gap(t("gap.semantics_splc")), "", "", "semantics-splc")
     + card(t("semantics.drives"), soonChips(["semantics.dir_all", "semantics.dir_pos", "semantics.dir_neg"], "soon.drives_dir")
       + gap(t("gap.semantics_drives"))
-      + `<div class="actions">${soonBtn(t("semantics.shock_up"), "soon.run_impact", "btn-sm")}${soonBtn(t("semantics.shock_down"), "soon.run_impact", "btn-sm")}</div>`)
-    + card(t("semantics.records"), gap(t("gap.semantics_records")))
+      + `<div class="actions">${soonBtn(t("semantics.shock_up"), "soon.run_impact", "btn-sm")}${soonBtn(t("semantics.shock_down"), "soon.run_impact", "btn-sm")}</div>`, "", "", "semantics-drives")
+    + card(t("semantics.records"), gap(t("gap.semantics_records")), "", "", "semantics-records")
     + `</div></div>`;
 }
 
@@ -315,18 +307,16 @@ async function observationsPage(c) {
         ${m.market_theses.map(x => `<div class="side">${glyph(x.sentiment)}${esc(x.statement)}</div>`).join("") || empty(t("mobile.empty_stored"))}
         <div class="sub-l">${t("mobile.earlier_versions")}</div>
         ${m.earlier_versions.map(p => `<div class="side"><span class="meta">${esc(p.as_of)}</span> ${glyph(p.sentiment)}${esc(p.summary)}</div>`).join("") || empty(t("mobile.empty_stored"))}`
-        : empty(t("mobile.empty_market")), m?.as_of ? pill(esc(m.as_of)) : "")
+        : empty(t("mobile.empty_market")), m?.as_of ? pill(esc(m.as_of)) : "", "", "observations-market")
     + card(t("obs.differences"), diffs.map(x => `<div class="row"><b>${glyph(x.sentiment)}${esc(x.statement)}</b>
-        <div class="meta">${pill(t("obs.yours"), "brand")} ${bound(x.difference.pm_forecast)} &nbsp; ${pill(t("obs.house"), "ok")} ${bound(x.difference.house_forecast)}</div></div>`).join("") || empty(t("mobile.empty_stored")))
+        <div class="meta">${pill(t("obs.yours"), "brand")} ${bound(x.difference.pm_forecast)} &nbsp; ${pill(t("obs.house"), "ok")} ${bound(x.difference.house_forecast)}</div></div>`).join("") || empty(t("mobile.empty_stored")), "", "", "observations-differences")
     + card("", gap(t("gap.observations", { name: c.company.name })), "", "span")
     + `</div>`;
 }
 
 // Earnings, in Kai's layout: ① calendar, ② report analysis with a–d. Section a shows each company's reported actuals
 // from GET /v1/financials, the current value (latest vintage) of every period and metric as the backend chose it.
-const amount = v => Math.abs(v) >= 1e6
-  ? new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 2 }).format(v)
-  : new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(v);
+const amount = amountFormat(lang);
 async function earningsPage() {
   const { companies } = await api("/v1/financials");
   const section = (key, inner) => sub(t(key), inner);
@@ -334,7 +324,7 @@ async function earningsPage() {
   if (companies.length) {
     const c = companies.find(x => x.id === state.earnings) || companies[0];
     const chips = companies.length > 1 ? `<div class="sub-tabs">${companies.map(x =>
-      `<button type="button" class="sub-tab${x.id === c.id ? " on" : ""}" data-earnings-company="${esc(x.id)}">${esc(x.fmp_symbol || x.name)}</button>`).join("")}</div>` : "";
+      `<button type="button" class="sub-tab${x.id === c.id ? " on" : ""}" data-earnings-company="${esc(x.id)}" data-testid="earnings-company">${esc(x.fmp_symbol || x.name)}</button>`).join("")}</div>` : "";
     const metrics = [...new Set(c.values.map(v => v.metric))];
     const days = v => v.period ? `${v.period.start} – ${v.period.end}` : "";
     const periods = [...new Map(c.values.map(v => [days(v), v])).values()];
@@ -342,31 +332,31 @@ async function earningsPage() {
       const v = c.values.find(x => x.metric === m && days(x) === days(p));
       if (!v) return '<td class="num"></td>';
       const shown = v.low === v.high ? amount(v.low) : `${amount(v.low)} – ${amount(v.high)}`;
-      return `<td class="num" title="${esc(t("earnings.as_of", { date: (v.as_of || "").slice(0, 10) }))}">${esc(shown)}</td>`;
+      return `<td class="num" data-metric="${esc(m)}" data-period="${esc(p.period ? `${p.period.start}/${p.period.end}` : "")}" title="${esc(t("earnings.as_of", { date: (v.as_of || "").slice(0, 10) }))}">${esc(shown)}</td>`;
     };
     const rows = periods.map(p => `<tr><td><b>${esc(p.fiscal_period || days(p))}</b>
         <div class="meta">${esc(days(p))}</div></td>${metrics.map(m => cell(p, m)).join("")}</tr>`).join("");
     const currency = [...new Set(c.values.map(v => v.currency).filter(Boolean))].join(", ");
     actuals = chips + `<div class="tbl-cap"><span>${esc(c.name)}${currency ? ` · ${esc(currency)}` : ""}</span>${pill(t("earnings.actuals"), "ok")}</div>`
-      + `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${t("earnings.period")}</th>${metrics.map(m => `<th class="num">${esc(m)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+      + `<div class="tbl-wrap"><table class="tbl" data-testid="actuals"><thead><tr><th>${t("earnings.period")}</th>${metrics.map(m => `<th class="num">${esc(m)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   const windows = `<div class="sub-tabs chips tight">${["1d", "7d", "30d", "60d"].map((w, n) =>
     `<button type="button" class="sub-tab${n ? "" : " on"}" aria-disabled="true" data-soon="${esc(t("soon.earnings_window"))}">${t(`earnings.win_${w}`)}</button>`).join("")}</div>`;
   return pageHead(t("page.earnings"), t("lead.earnings"), `<div class="actions">${soonCheck(t("common.dry_run"), "soon.dry_run")}</div>`)
-    + card(t("earnings.calendar"), gap(t("gap.earnings_calendar")))
+    + card(t("earnings.calendar"), gap(t("gap.earnings_calendar")), "", "", "earnings-calendar")
     + card(t("earnings.reports"),
       gap(t("gap.earnings_reports"))
       + section("earnings.a", actuals + gap(t("gap.earnings_a")))
       + section("earnings.b", gap(t("gap.earnings_b")))
       + section("earnings.c", `<div class="actions">${soonBtn(t("earnings.ai_narrative"), "soon.earnings_ai", "btn-sm")}</div>` + gap(t("gap.earnings_c")))
-      + section("earnings.d", gap(t("gap.earnings_d"))), windows);
+      + section("earnings.d", gap(t("gap.earnings_d"))), windows, "", "earnings-reports");
 }
 
 async function thesisPage(c) {
   const live = c.theses.filter(x => !x.archived);
   const counts = GROUP_ORDER.map(g => [g, c.theses.filter(x => x.group === g).length]).filter(([, n]) => n);
   const shown = state.thesisFilter === "all" ? live : c.theses.filter(x => x.group === state.thesisFilter);
-  const chip = (k, label) => `<button type="button" class="sub-tab${state.thesisFilter === k ? " on" : ""}" data-thesis-filter="${k}">${label}</button>`;
+  const chip = (k, label) => `<button type="button" class="sub-tab${state.thesisFilter === k ? " on" : ""}" data-thesis-filter="${k}" data-testid="thesis-filter-${k}">${label}</button>`;
   const rows = shown.map(x => `<tr data-soon="${esc(t("soon.thesis_detail"))}" class="click">
       <td>${glyph(x.sentiment)}${esc(x.statement)}</td>
       <td>${pill(esc(GROUP_LABEL[x.group] || x.group), GROUP_PILL[x.group])}</td>
@@ -375,22 +365,32 @@ async function thesisPage(c) {
   return pageHead(t("page.thesis"), t("lead.thesis", { name: c.company.name }),
       `<button type="button" class="btn btn-brand" aria-disabled="true" data-soon="${esc(t("soon.thesis_add"))}">${t("thesis.add")}</button>`)
     + `<div class="sub-tabs">${chip("all", `${t("mobile.filter_all")} (${live.length})`)}${counts.map(([g, n]) => chip(g, `${GROUP_LABEL[g]} (${n})`)).join("")}</div>`
-    + card("", rows ? `<table class="tbl"><thead><tr><th>${t("thesis.statement")}</th><th>${t("thesis.status")}</th><th>${t("thesis.owner")}</th><th>${t("mobile.sort_edited")}</th></tr></thead><tbody>${rows}</tbody></table>` : empty(t("mobile.empty_theses")))
+    + card("", rows ? `<table class="tbl"><thead><tr><th>${t("thesis.statement")}</th><th>${t("thesis.status")}</th><th>${t("thesis.owner")}</th><th>${t("mobile.sort_edited")}</th></tr></thead><tbody>${rows}</tbody></table>` : empty(t("mobile.empty_theses")), "", "", "thesis-list")
     + gap(t("gap.thesis"));
 }
 
 const gapPage = (id, lead, text) => pageHead(t(`page.${id}`), lead) + gap(text);
 
 // ---- Router ----
+// ARIA that follows from the markup: a chip or tab that is on is pressed; a greyed-out control describes what it
+// waits for, so an agent reading the accessibility tree learns what a click would only toast.
+function annotate(root) {
+  root.querySelectorAll(".sub-tab").forEach(el => el.setAttribute("aria-pressed", String(el.classList.contains("on"))));
+  root.querySelectorAll("[data-soon]").forEach(el => el.setAttribute("aria-description", t("soon.toast", { what: el.dataset.soon })));
+}
+// body[data-state] says whether the page on screen is loading, ready or failed; #screen[data-page] says which page.
+let rendering = 0;
 async function render() {
   const page = location.hash.replace(/^#\/?/, "").split("/")[0] || "home";
   state.page = PAGES.some(p => p.id === page) ? page : "home";
+  const mine = ++rendering;
+  document.body.dataset.state = "loading";
   try {
     const [home, coverage, queue] = await Promise.all([api("/api/home"), api("/api/coverage"), api("/v1/review-queue").catch(() => null)]);
     await renderChrome(home, coverage, queue);
     const company = state.cov ? await api(`/api/companies/${encodeURIComponent(state.cov)}`) : null;
     const needs = fn => company ? fn(company) : pageHead(t(`page.${state.page}`), "") + empty(t("choose_company"));
-    screenEl.innerHTML = `<div class="page">${await ({
+    const html = `<div class="page" data-testid="page-${state.page}">${await ({
       home: () => homePage(home, queue),
       library: () => libraryPage(queue),
       review: () => reviewQueuePage(),
@@ -402,9 +402,17 @@ async function render() {
       thesis: () => needs(thesisPage),
       skills: () => gapPage("skills", t("lead.skills"), t("gap.skills")),
     }[state.page])()}</div>`;
+    if (mine !== rendering) return; // a newer render started meanwhile; it owns the screen
+    screenEl.innerHTML = html;
+    screenEl.dataset.page = state.page;
+    annotate(screenEl);
+    document.body.dataset.state = "ready";
   } catch (err) {
-    screenEl.innerHTML = `<div class="page"><div class="error">${t("error.backend", { api: `<code>${esc(API || t("error.not_set"))}</code>`, message: esc(err.message) })}<br><br>
+    if (mine !== rendering) return;
+    screenEl.innerHTML = `<div class="page"><div class="error" role="alert" data-testid="error">${t("error.backend", { api: `<code>${esc(API || t("error.not_set"))}</code>`, message: esc(err.message) })}<br><br>
       ${t("error.backend_check", { config: "<code>config.js</code>", cors: "<code>CORS_ORIGINS</code>", origin: `<code>${esc(location.origin)}</code>` })}</div></div>`;
+    screenEl.dataset.page = state.page;
+    document.body.dataset.state = "error";
   }
   screenEl.scrollTop = 0;
 }
@@ -501,7 +509,8 @@ document.getElementById("note-form").onsubmit = async e => {
   button.disabled = false;
 };
 
-// Accept or discard a review item, with the reason typed beside it, then read the queue again.
+// Accept or discard a review item, with the reason typed beside it, then read the queue again. An item someone else
+// decided (409) or that is gone (404) can't be decided here any more: say so and read the queue again too.
 async function decide(button) {
   const row = button.closest("[data-item]"); if (!row || button.disabled) return;
   const reason = row.querySelector('[name="reason"]').value.trim();
@@ -511,7 +520,8 @@ async function decide(button) {
     toast(t(button.dataset.decide === "accept" ? "queue.accepted" : "queue.discarded"));
     cache.clear(); render();
   } catch (err) {
-    toast(err.message || t("queue.decide_failed"));
+    toast(errorMessage(err, "queue_error", t("queue.decide_failed")));
+    if (err.status === 404 || err.status === 409) { cache.clear(); render(); return; }
     row.querySelectorAll("button, input").forEach(el => { el.disabled = false; });
   }
 }

@@ -26,6 +26,9 @@ change to one design stays in its folder. Designs share only `config.js` and
   instead of inventing wording.
 - The Kai demo's visual rules and tokens are in `kai-demo/DESIGN.md`. Style it only with the tokens
   in `kai-demo/style.css`, never raw values; a missing value is added to DESIGN.md first.
+- The Kai demo keeps the DOM hooks in `kai-demo/WORKFLOWS.md` (`data-testid`, `body[data-state]`,
+  `#screen[data-page]`, record ids, ARIA). A new control or region gets a test id there and in the markup;
+  tests and agents select by those, never by visible text or CSS class.
 - The Kai demo shows English and Simplified Chinese (`kai-demo/labels.js`).
   Add every new label in both. Copy Chinese from the backend's `locales/zh.json`
   where it has the key, else follow Kai R0 v2's own Chinese wording.
@@ -33,11 +36,13 @@ change to one design stays in its folder. Designs share only `config.js` and
 
 ## Checks
 
-No build or test runner yet. Check a change by running the backend and this
-app together (see `README.md`), then open the design you changed and confirm
-the console shows no errors:
-
-- Mobile: Home, Coverage and a company with theses, with and without a PM chosen.
-- Kai demo: every page in the left menu, for a coverage company with theses.
+- Kai demo: `npm test` runs its unit, integration and e2e tests against the
+  real backend over a fresh test database (`tests/README.md`). A change to a
+  page keeps them green; a new workflow gets a step in `kai-demo/WORKFLOWS.md`
+  and an e2e test, and a stage the backend can't serve yet is a `fixme` test
+  naming the endpoint it waits for.
+- Mobile: no tests yet. Run the backend and this app together (see
+  `README.md`), open Home, Coverage and a company with theses, with and
+  without a PM chosen, and confirm the console shows no errors.
 
 A change to `config.js` or `shared/` needs both designs checked.

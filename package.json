@@ -1,0 +1,15 @@
+{
+  "name": "ontalpha-frontend",
+  "private": true,
+  "type": "module",
+  "description": "Ontalpha's front-end designs: static apps over the backend's JSON API.",
+  "scripts": {
+    "test": "tests/stack/run.sh all",
+    "test:unit": "tests/stack/run.sh unit",
+    "test:integration": "tests/stack/run.sh integration",
+    "test:e2e": "tests/stack/run.sh e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.60.0"
+  }
+}

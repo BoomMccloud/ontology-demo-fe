@@ -84,11 +84,19 @@ yet are greyed out; clicking one says what it waits for.
   (`#/home`, `#/coverage`, `#/company/{id}[/theses|market|changed|coming|notes]`) and sheets; `style.css` its look
   (from the backend's `mobile.css`).
 - `kai-demo/`: the Kai demo. `app.js` holds its pages and routing (`#/home`, `#/library`, `#/review`, …);
-  `labels.js` its own labels on top of the shared ones; `style.css` the mockup's look.
+  `lib.js` its pure helpers; `labels.js` its own labels on top of the shared ones; `style.css` the mockup's look.
+  `WORKFLOWS.md` maps the user workflows across its pages and the DOM hooks tests and agents use; `tests/` holds
+  its unit, integration and e2e tests.
+- `tests/`: how to run the tests, and the stack that runs them against the real backend (`tests/README.md`).
 - `legacy/`: the backend's old server-rendered front end, kept for reference. See `legacy/README.md`.
 
 A new design gets its own folder with its own `index.html`, loading `../config.js` and importing
 `../shared/labels.js`. Designs don't import from each other.
 - `legacy/`: the backend's old server-rendered front end, kept for reference. See `legacy/README.md`.
 
-There's no build step and no dependencies.
+There's no build step. The pages have no dependencies; the tests use Node 22 and Playwright (`npm install`).
+
+## Tests
+
+Unit, integration and end-to-end tests cover the Kai demo; `tests/README.md` says how to run them. The
+integration and e2e tests run against the real backend over a fresh test database.

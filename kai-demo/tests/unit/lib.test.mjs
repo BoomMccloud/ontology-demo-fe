@@ -1,0 +1,96 @@
+// Unit tests for the Kai demo's pure helpers (kai-demo/lib.js). Run: npm run test:unit
+process.env.TZ = "Asia/Taipei"; // when() shows local time; these expectations are for UTC+8
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  esc, pickLang, translator, errorText, ApiError, apiError, errorLabelKey, when, shortType, fieldRows, stance, amountFormat,
+} from "../../lib.js";
+
+test("esc escapes the five HTML characters and shows null as empty", () => {
+  assert.equal(esc(`<a href="x">'&'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
+  assert.equal(esc(null), "");
+  assert.equal(esc(0), "0");
+});
+
+test("pickLang: the address wins, then the last choice, then the browser", () => {
+  const langs = ["en", "zh-CN"];
+  assert.equal(pickLang({ asked: "zh-CN", remembered: "en", browser: "en-US" }, langs), "zh-CN");
+  assert.equal(pickLang({ asked: "fr", remembered: "zh-CN", browser: "en-US" }, langs), "zh-CN");
+  assert.equal(pickLang({ browser: "zh-TW" }, langs), "zh-CN");
+  assert.equal(pickLang({ browser: "de-DE" }, langs), "en");
+  assert.equal(pickLang({}, langs), "en");
+});
+
+test("translator falls back to English, then the key, and keeps unknown placeholders", () => {
+  const t = translator({ en: { a: "Hello {name}", b: "Only English" }, "zh-CN": { a: "你好 {name}" } }, "zh-CN");
+  assert.equal(t("a", { name: "Kai" }), "你好 Kai");
+  assert.equal(t("b"), "Only English");
+  assert.equal(t("missing.key"), "missing.key");
+  assert.equal(t("a"), "你好 {name}");
+  assert.equal(t("a", { name: 0 }), "你好 0");
+});
+
+test("errorText reads both API error shapes", () => {
+  assert.equal(errorText({ error: { code: "NOT_FOUND", message: "No item" } }), "No item");
+  assert.equal(errorText({ detail: "Bad note" }), "Bad note");
+  assert.equal(errorText({ detail: [{ msg: "x" }] }), "");
+  assert.equal(errorText(undefined), "");
+});
+
+test("apiError keeps the status and the /v1 code, and falls back when the body says nothing", () => {
+  const e = apiError(409, { error: { code: "ALREADY_DECIDED", message: "Review item x already has a decision" } }, "fallback");
+  assert.ok(e instanceof ApiError && e instanceof Error);
+  assert.equal(e.status, 409);
+  assert.equal(e.code, "ALREADY_DECIDED");
+  assert.equal(e.message, "Review item x already has a decision");
+  const bare = apiError(500, {}, "Could not save");
+  assert.equal(bare.message, "Could not save");
+  assert.equal(bare.code, "");
+  assert.equal(apiError(502, null).message, "502");
+});
+
+test("errorLabelKey names a label only when the action has its own words for that code", () => {
+  const labels = { en: { "queue_error.ALREADY_DECIDED": "Someone else decided it." } };
+  assert.equal(errorLabelKey(new ApiError("m", 409, "ALREADY_DECIDED"), labels, "queue_error"), "queue_error.ALREADY_DECIDED");
+  assert.equal(errorLabelKey(new ApiError("m", 409, "ALREADY_DECIDED"), labels, "intake_error"), "");
+  assert.equal(errorLabelKey(new ApiError("m", 500, "REVIEW_WRITE_FAILED"), labels, "queue_error"), "");
+  assert.equal(errorLabelKey(new Error("plain"), labels, "queue_error"), "");
+});
+
+test("when shows an API moment in local time and leaves anything else as it came", () => {
+  assert.equal(when("2026-12-15T11:42:53.242515+00:00"), "2026-12-15 19:42");
+  assert.equal(when("2026-12-31T20:05:00Z"), "2027-01-01 04:05");
+  assert.equal(when("not a date"), "not a date");
+  assert.equal(when(null), "");
+  assert.equal(when(""), "");
+});
+
+test("shortType drops the package", () => {
+  assert.equal(shortType("ontalpha.ontology.v1.Entity"), "Entity");
+  assert.equal(shortType(""), "");
+  assert.equal(shortType(undefined), "");
+});
+
+test("fieldRows flattens nested fields by path and joins lists", () => {
+  assert.deepEqual(fieldRows({ canonical_name: "Demo", period: { start: "2026-01-01", end: "2026-03-31" }, tags: ["a", "b"], spans: [{ id: 1 }] }), [
+    ["canonical_name", "Demo"], ["period.start", "2026-01-01"], ["period.end", "2026-03-31"], ["tags", "a, b"], ["spans", '{"id":1}'],
+  ]);
+  assert.deepEqual(fieldRows(null), []);
+  assert.deepEqual(fieldRows({ flag: false, n: 0 }), [["flag", false], ["n", 0]]);
+});
+
+test("stance maps the API's words to a direction", () => {
+  assert.equal(stance("positive"), "up");
+  assert.equal(stance("supports"), "up");
+  assert.equal(stance("neutral"), "mixed");
+  assert.equal(stance("negative"), "down");
+  assert.equal(stance(""), "");
+});
+
+test("amountFormat is compact from a million up, in the reader's language", () => {
+  assert.equal(amountFormat("en")(35_400_000_000), "35.4B");
+  assert.equal(amountFormat("en")(35_650_000_000), "35.65B");
+  assert.equal(amountFormat("en")(2.5), "2.5");
+  assert.equal(amountFormat("en")(-1_200_000), "-1.2M");
+  assert.equal(amountFormat("zh-CN")(35_400_000_000), "354亿");
+});

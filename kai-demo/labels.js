@@ -48,7 +48,7 @@ const EN = {
   "earnings.none": "No reported financials yet. They are pulled from FMP with stock-ontology fmp-pull.",
   "earnings.period": "Period",
   "earnings.actuals": "Reported",
-  "earnings.as_of": "Published {date}",
+  "earnings.as_of": "Available since {date}",
   "lead.catalysts": "Dated events that drive your forecasts. Mark whether each one occurred.",
   "lead.observations": "What sources say about {name}, next to your forecasts.",
   "lead.thesis": "Your theses on {name}, by status.",
@@ -221,6 +221,8 @@ const EN = {
   "home.unreviewed": "Waiting for review (top 5)",
   "home.more_in_queue": "{count} more in the Review queue",
   "home.queue_failed": "The review queue couldn't be read.",
+  "queue_error.ALREADY_DECIDED": "Someone else already decided this item. The queue has been read again.",
+  "queue_error.NOT_FOUND": "This item is no longer in the queue. The queue has been read again.",
 };
 
 // Copied from the backend's src/stock_ontology/locales/zh.json.
@@ -350,7 +352,7 @@ const ZH = {
   "earnings.none": "还没有已披露的财务数据。用 stock-ontology fmp-pull 从 FMP 拉取。",
   "earnings.period": "期间",
   "earnings.actuals": "已披露",
-  "earnings.as_of": "发布于 {date}",
+  "earnings.as_of": "自 {date} 起可得",
   "lead.catalysts": "驱动你的预测的有日期事件。标记每个事件是否已发生。",
   "lead.observations": "各信源对 {name} 的说法，与你的预测对照。",
   "lead.thesis": "你对 {name} 的论点，按状态分组。",
@@ -523,6 +525,8 @@ const ZH = {
   "home.unreviewed": "待审（前 5）",
   "home.more_in_queue": "待审提案中还有 {count} 条",
   "home.queue_failed": "无法读取待审提案。",
+  "queue_error.ALREADY_DECIDED": "这条提案已由他人处理，已重新读取队列。",
+  "queue_error.NOT_FOUND": "这条提案已不在队列中，已重新读取队列。",
 };
 
 export const LABELS = { en: { ...SHARED, ...EN }, "zh-CN": { ...ZH_SHARED, ...ZH } };
