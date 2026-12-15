@@ -119,8 +119,9 @@ async function renderChrome(home, coverage) {
 }
 
 // ---- Pages ----
+// Home, in Kai's sections ① to ⑤. What the SQLite API serves (questions, coming up, what changed) sits in the
+// matching section; the rest are greyed-out placeholders that say what they wait for.
 async function homePage(home) {
-  if (!home.pm) return pageHead(t("page.home"), t("lead.home")) + empty(t("choose_pm"));
   const coming = home.upcoming.map(r => `<a class="row click" href="#/catalysts" data-go-cov="${esc(r.company.id)}">
       <div class="row-h"><b>${glyph(r.polarity)}${esc(r.text)}</b>${pill(esc(r.date), r.date_kind === "by_date" ? "brand" : "")}</div>
       <div class="meta">${esc(r.company.name)} · ${r.date_kind === "by_date" ? t("mobile.event_due") : esc(r.date_kind)}</div></a>`).join("");
@@ -133,16 +134,29 @@ async function homePage(home) {
     return `<a class="row click" href="#/delta" data-go-cov="${esc(r.company.id)}"><div class="row-h"><b>${esc(r.company.name)}</b>${r.last ? pill(esc(r.last)) : ""}</div>
       <div class="meta">${esc(parts.join(" · "))}</div></a>`;
   }).join("");
-  return pageHead(t("page.home"), t("lead.home"))
+  const meetings = ["home.today", "home.tomorrow", "home.this_week"].map(d => `<div class="row soon-row">
+      <div class="row-h"><b>${t(d)}</b><span class="meta">— : —</span></div>
+      <div class="meta">${t("home.meeting_row")}</div>
+      <div class="actions">${soonBtn(t("home.add_calendar"), "soon.meetings", "btn-sm")}${soonBtn(t("home.send_bot"), "soon.meetings", "btn-sm")}</div></div>`).join("");
+  const ix = `<div class="sub-tabs"><button type="button" class="sub-tab on">${t("home.ask")}</button>`
+    + `<button type="button" class="sub-tab" aria-disabled="true" data-soon="${esc(t("soon.skill"))}">${t("home.ix_skill")}</button>`
+    + `<button type="button" class="sub-tab" aria-disabled="true" data-soon="${esc(t("soon.feedback"))}">${t("home.ix_feedback")}</button></div>`;
+  const link = (href, key) => `<a class="btn btn-sm" href="${href}">${t(key)}</a>`;
+  return pageHead(t("page.home"), t("lead.home"), `<div class="actions"><button type="button" class="btn" data-refresh>${t("home.refresh")}</button></div>`)
     + `<div class="grid-2">`
-    + card(`① ${t("home.todo")}`, `<div class="grid-2 inner">
-        <div><div class="sub-t">${t("mobile.question")}</div>${todo || empty(t("mobile.empty_changed"))}</div>
-        <div><div class="sub-t">${t("home.coming_up")}</div>${coming || empty(t("mobile.empty_coming"))}</div></div>`, "", "span")
-    + card(`② ${t("mobile.what_changed")}`, changed || empty(t("mobile.empty_changed")), pill(t("mobile.last_30_days")))
-    + card(`③ ${t("home.price_moves")}`, gap(t("gap.price_moves")))
-    + card(`④ ${t("home.ask")}`, `<p class="meta">${t("desktop.ask_hint")}</p>
+    + card(`① ${t("home.todo")}`, `<div class="grid-3 inner">
+        <div><div class="sub-t">${t("home.catalyst_calendar")}</div>
+          ${todo ? `<div class="sub-t meta">${t("mobile.question")}</div>${todo}<div class="sub-t meta">${t("home.coming_up")}</div>` : ""}
+          ${coming || empty(t("mobile.empty_coming"))}</div>
+        <div><div class="sub-t">${t("home.meetings")}</div>${meetings}</div>
+        <div><div class="sub-t">${t("home.pm_tasks")}</div>${gap(t("gap.pm_tasks"))}</div></div>`, "", "span")
+    + card(`② ${t("home.new_info")}`, (changed || empty(t("mobile.empty_changed"))) + gap(t("gap.home_new_info")),
+      `<span class="actions tight">${pill(t("mobile.last_30_days"))}${link("#/review", "home.go_review")}</span>`)
+    + card(`③ ${t("home.open_views")}`, gap(t("gap.home_open_views")), link("#/delta", "home.go_handle"))
+    + card(`④ ${t("home.price_moves")}`, gap(t("gap.price_moves")))
+    + card(`⑤ ${t("home.interact")}`, ix + `<p class="meta">${t("desktop.ask_hint")}</p>
         <form class="ask-inline" id="home-ask"><textarea class="textarea" name="q" rows="3" aria-label="${esc(t("aria.question"))}"></textarea>
-        <div class="right"><button type="submit" class="btn btn-brand">${t("desktop.send")}</button></div></form>`, "", "span")
+        <div class="right"><button type="submit" class="btn btn-brand">${t("desktop.send")}</button></div></form>`, soonCheck(t("common.dry_run"), "soon.dry_run"))
     + `</div>`;
 }
 
@@ -419,6 +433,7 @@ screenEl.addEventListener("click", e => {
   const tf = e.target.closest("[data-thesis-filter]"); if (tf) { state.thesisFilter = tf.dataset.thesisFilter; return render(); }
   const ec = e.target.closest("[data-earnings-company]"); if (ec) { state.earnings = ec.dataset.earningsCompany; return render(); }
   if (e.target.closest("[data-open-note]")) return openNote();
+  if (e.target.closest("[data-refresh]")) { cache.clear(); render(); return toast(t("home.refreshed")); }
 });
 screenEl.addEventListener("submit", e => {
   if (e.target.id !== "home-ask") return;
