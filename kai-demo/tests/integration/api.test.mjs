@@ -33,6 +33,8 @@ test("review queue: each item has what the Review queue page and Home show", asy
     assert.ok(isMoment(it.recorded_at), `recorded_at ${it.recorded_at} has no UTC offset`);
     assert.equal(typeof it.needs_analyst, it.needs_analyst === undefined ? "undefined" : "boolean");
   }
+  const optics = named(body.items, "Seed Optics Co (test)");
+  assert.equal(optics.source_title, "Seed note A (test data)"); // each item names its source
   const lens = named(body.items, "Seed Lens Co (test)");
   assert.equal(lens.needs_analyst, true);
   assert.ok(lens.analyst_reason);
@@ -114,17 +116,20 @@ test("financials: each value has what the Earnings table shows", async () => {
   assert.ok(zzpf, "the seeded fixture company");
   assert.match(zzpf.id, /^[0-9a-f-]{36}$/);
   assert.equal(typeof zzpf.name, "string");
+  // Proto JSON: a DateRange of CalendarDates (end excluded), Decimals as strings, the currency as its enum name.
+  const isDate = d => Number.isInteger(d?.year) && Number.isInteger(d?.month) && Number.isInteger(d?.day);
   for (const v of zzpf.values) {
     assert.equal(typeof v.metric, "string");
-    assert.match(v.period.start, /^\d{4}-\d{2}-\d{2}$/);
-    assert.match(v.period.end, /^\d{4}-\d{2}-\d{2}$/);
-    assert.equal(typeof v.low, "number");
-    assert.equal(typeof v.high, "number");
+    assert.ok(isDate(v.period.start) && isDate(v.period.end), JSON.stringify(v.period));
+    assert.match(v.low.value, /^-?\d+(\.\d+)?$/);
+    assert.match(v.high.value, /^-?\d+(\.\d+)?$/);
+    assert.match(v.currency, /^CURRENCY_[A-Z]{3}$/);
     assert.ok(isMoment(v.as_of));
   }
   const q3 = zzpf.values.find(v => v.metric === "Revenue" && v.fiscal_period === "FY2026 Q3");
-  assert.equal(q3.low, 35_400_000_000);
-  assert.equal(q3.currency, "USD");
+  assert.deepEqual(q3.period, { start: { year: 2026, month: 4, day: 1 }, end: { year: 2026, month: 7, day: 1 } });
+  assert.equal(q3.low.value, "35400000000");
+  assert.equal(q3.currency, "CURRENCY_USD");
   assert.equal(q3.as_of.slice(0, 10), "2026-07-31");
 });
 

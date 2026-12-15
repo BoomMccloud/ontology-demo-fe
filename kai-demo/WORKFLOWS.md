@@ -75,7 +75,7 @@ changes with the design).
 | `data-testid` | Elements below | A stable name, the same in every language |
 | `data-item`, `data-kind` | Review items, Home queue rows | The review item's id from the API, and `record` or `classification` |
 | `data-source` | Unclassified sources | The source's id from the API |
-| `data-metric`, `data-period` | Earnings cells | The metric as the API names it, and the period as `start/end` |
+| `data-metric`, `data-period` | Earnings cells | The metric as the API names it, and the period as the API's half-open range `start/end` (end excluded), e.g. `2026-04-01/2026-07-01` |
 | `aria-disabled="true"` + `aria-description` | Greyed-out controls | Not available yet; the description says what it waits for |
 | `aria-pressed` | Chips and tabs | Which filter or tab is on |
 | `role="note"` | "Not in the API yet" boxes | What the page would show, and the endpoint it waits for |

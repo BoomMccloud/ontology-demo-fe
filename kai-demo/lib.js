@@ -33,6 +33,22 @@ export const when = iso => {
   return iso == null || iso === "" || Number.isNaN(d.getTime()) ? String(iso ?? "")
     : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
+// A CalendarDate ({year, month, day}) as 2026-04-01, or "" when it is empty.
+export const isoDate = d => d && d.year ? `${d.year}-${pad(d.month || 1)}-${pad(d.day || 1)}` : "";
+// A DateRange as the API sends it, half-open (end is the day after the last day): "2026-04-01/2026-07-01". Keeps the
+// API's own bounds, for machine reading (data-period).
+export const rangeKey = r => r ? `${isoDate(r.start)}/${isoDate(r.end)}` : "";
+// A DateRange for people: its first and last day, "2026-04-01 – 2026-06-30"; an open range shows only its start.
+export const rangeText = r => {
+  if (!r?.start) return "";
+  if (!r.end?.year) return `${isoDate(r.start)} –`;
+  const last = new Date(Date.UTC(r.end.year, (r.end.month || 1) - 1, (r.end.day || 1) - 1));
+  return `${isoDate(r.start)} – ${last.toISOString().slice(0, 10)}`;
+};
+// A Decimal ({value: "35650000000"}) as a number for display; null when it is empty.
+export const decimal = d => d?.value == null || d.value === "" ? null : Number(d.value);
+// An enum value's name without its type's prefix: CURRENCY_USD → USD.
+export const enumTail = (name, prefix) => String(name || "").replace(new RegExp(`^${prefix}_`), "");
 // A protobuf message's full name without its package: ontalpha.ontology.v1.Entity → Entity.
 export const shortType = name => String(name || "").split(".").pop();
 // A proposed message's fields as returned, a nested field by its path, a list joined with commas.

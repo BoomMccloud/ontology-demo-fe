@@ -6,13 +6,16 @@
 // real pull, offline: A as the seed, then B (FY2026 Q3 revenue restated from 35.40B to 35.65B, filing date unchanged),
 // then C (only a field off the metric list changes).
 import { test, expect, open, label, amount, stack, standIn, apiGet } from "./fixtures.mjs";
+import { rangeKey, decimal } from "../../lib.js";
 
-const Q3 = { metric: "Revenue", period: "2026-04-01/2026-06-30", filed: "2026-07-31" };
-const q3 = page => page.locator(`[data-testid="actuals"] td[data-metric="${Q3.metric}"][data-period="${Q3.period}"]`);
+// period is the API's half-open DateRange (end excluded); the page shows its first and last day.
+const Q3 = { metric: "Revenue", period: "2026-04-01/2026-07-01", days: "2026-04-01 – 2026-06-30", filed: "2026-07-31" };
+const Q3_CELL = `td[data-metric="${Q3.metric}"][data-period="${Q3.period}"]`;
+const q3 = page => page.getByTestId("actuals").locator(Q3_CELL);
 // The API's current Q3 revenue: its as_of is when the value became available (the filing date, or the pull for a
 // restatement that kept its filing date), never earlier.
 const apiQ3 = async request => (await apiGet(request, "/v1/financials")).companies.find(c => c.fmp_symbol === "ZZPF")
-  .values.find(v => v.metric === Q3.metric && `${v.period.start}/${v.period.end}` === Q3.period);
+  .values.find(v => v.metric === Q3.metric && rangeKey(v.period) === Q3.period);
 
 test.describe.serial("Journey 2: financial statements from intake to settled", () => {
   test("1. statements are loaded and the reported numbers show", async ({ page }) => {
@@ -22,13 +25,15 @@ test.describe.serial("Journey 2: financial statements from intake to settled", (
     await expect(page.getByTestId("actuals")).toBeVisible();
     await expect(q3(page)).toHaveText(amount(35_400_000_000));
     await expect(q3(page)).toHaveAttribute("title", label("earnings.as_of", { date: Q3.filed }));
+    await expect(page.getByTestId("actuals").locator("tr").filter({ has: page.locator(Q3_CELL) })).toContainText(Q3.days);
+    await expect(page.locator(".tbl-cap")).toContainText("USD");
   });
 
   test("2. a restatement replaces the current value, dated when it became known, in both languages", async ({ page, request }) => {
     standIn("FMP restates FY2026 Q3 revenue: the real pull runs over recorded fixture B, offline.");
     stack("fmp", "b");
     const restated = await apiQ3(request);
-    expect(restated.low).toBe(35_650_000_000);
+    expect(decimal(restated.low)).toBe(35_650_000_000);
     const known = restated.as_of.slice(0, 10);
     expect(known > Q3.filed, "a restatement isn't backdated to the first filing").toBe(true);
     await open(page, "earnings");

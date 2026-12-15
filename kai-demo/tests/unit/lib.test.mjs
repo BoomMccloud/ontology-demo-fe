@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   esc, pickLang, translator, errorText, ApiError, apiError, errorLabelKey, when, shortType, fieldRows, stance, amountFormat,
+  isoDate, rangeKey, rangeText, decimal, enumTail,
 } from "../../lib.js";
 
 test("esc escapes the five HTML characters and shows null as empty", () => {
@@ -93,4 +94,30 @@ test("amountFormat is compact from a million up, in the reader's language", () =
   assert.equal(amountFormat("en")(2.5), "2.5");
   assert.equal(amountFormat("en")(-1_200_000), "-1.2M");
   assert.equal(amountFormat("zh-CN")(35_400_000_000), "354亿");
+});
+
+test("isoDate and rangeKey keep the API's CalendarDate and half-open DateRange", () => {
+  assert.equal(isoDate({ year: 2026, month: 4, day: 1 }), "2026-04-01");
+  assert.equal(isoDate(undefined), "");
+  assert.equal(rangeKey({ start: { year: 2026, month: 4, day: 1 }, end: { year: 2026, month: 7, day: 1 } }), "2026-04-01/2026-07-01");
+  assert.equal(rangeKey(null), "");
+});
+
+test("rangeText shows a DateRange's first and last day, across month, year and leap-day ends", () => {
+  const r = (s, e) => ({ start: { year: s[0], month: s[1], day: s[2] }, end: e && { year: e[0], month: e[1], day: e[2] } });
+  assert.equal(rangeText(r([2026, 4, 1], [2026, 7, 1])), "2026-04-01 – 2026-06-30");
+  assert.equal(rangeText(r([2025, 10, 1], [2026, 1, 1])), "2025-10-01 – 2025-12-31");
+  assert.equal(rangeText(r([2028, 2, 1], [2028, 3, 1])), "2028-02-01 – 2028-02-29");
+  assert.equal(rangeText(r([2026, 4, 1], null)), "2026-04-01 –");
+  assert.equal(rangeText(undefined), "");
+});
+
+test("decimal reads a Decimal's string value; enumTail drops the enum's prefix", () => {
+  assert.equal(decimal({ value: "35650000000" }), 35_650_000_000);
+  assert.equal(decimal({ value: "-12.5" }), -12.5);
+  assert.equal(decimal({}), null);
+  assert.equal(decimal(undefined), null);
+  assert.equal(enumTail("CURRENCY_USD", "CURRENCY"), "USD");
+  assert.equal(enumTail("USD", "CURRENCY"), "USD");
+  assert.equal(enumTail(undefined, "CURRENCY"), "");
 });

@@ -2,7 +2,7 @@
 // API. Every value on screen is a record the API returned (with its id) or a fixed label. The app holds no data and
 // applies no domain rule. Where a page needs something the API doesn't return, it says which.
 import { LABELS, LANGS } from "./labels.js";
-import { esc, pickLang, translator, apiError, errorLabelKey, when, shortType, fieldRows, stance, amountFormat } from "./lib.js";
+import { esc, pickLang, translator, apiError, errorLabelKey, when, shortType, fieldRows, stance, amountFormat, rangeKey, rangeText, decimal, enumTail } from "./lib.js";
 
 const API = (window.ONTALPHA_CONFIG?.apiBase || "").replace(/\/$/, "");
 
@@ -326,17 +326,18 @@ async function earningsPage() {
     const chips = companies.length > 1 ? `<div class="sub-tabs">${companies.map(x =>
       `<button type="button" class="sub-tab${x.id === c.id ? " on" : ""}" data-earnings-company="${esc(x.id)}" data-testid="earnings-company">${esc(x.fmp_symbol || x.name)}</button>`).join("")}</div>` : "";
     const metrics = [...new Set(c.values.map(v => v.metric))];
-    const days = v => v.period ? `${v.period.start} – ${v.period.end}` : "";
-    const periods = [...new Map(c.values.map(v => [days(v), v])).values()];
+    // Periods are DateRanges: rangeKey keeps the API's half-open bounds, rangeText shows the first and last day.
+    const periods = [...new Map(c.values.map(v => [rangeKey(v.period), v])).values()];
     const cell = (p, m) => {
-      const v = c.values.find(x => x.metric === m && days(x) === days(p));
-      if (!v) return '<td class="num"></td>';
-      const shown = v.low === v.high ? amount(v.low) : `${amount(v.low)} – ${amount(v.high)}`;
-      return `<td class="num" data-metric="${esc(m)}" data-period="${esc(p.period ? `${p.period.start}/${p.period.end}` : "")}" title="${esc(t("earnings.as_of", { date: (v.as_of || "").slice(0, 10) }))}">${esc(shown)}</td>`;
+      const v = c.values.find(x => x.metric === m && rangeKey(x.period) === rangeKey(p.period));
+      const low = decimal(v?.low), high = decimal(v?.high);
+      if (low == null) return '<td class="num"></td>';
+      const shown = high == null || low === high ? amount(low) : `${amount(low)} – ${amount(high)}`;
+      return `<td class="num" data-metric="${esc(m)}" data-period="${esc(rangeKey(p.period))}" title="${esc(t("earnings.as_of", { date: (v.as_of || "").slice(0, 10) }))}">${esc(shown)}</td>`;
     };
-    const rows = periods.map(p => `<tr><td><b>${esc(p.fiscal_period || days(p))}</b>
-        <div class="meta">${esc(days(p))}</div></td>${metrics.map(m => cell(p, m)).join("")}</tr>`).join("");
-    const currency = [...new Set(c.values.map(v => v.currency).filter(Boolean))].join(", ");
+    const rows = periods.map(p => `<tr><td><b>${esc(p.fiscal_period || rangeText(p.period))}</b>
+        <div class="meta">${esc(rangeText(p.period))}</div></td>${metrics.map(m => cell(p, m)).join("")}</tr>`).join("");
+    const currency = [...new Set(c.values.map(v => enumTail(v.currency, "CURRENCY")).filter(Boolean))].join(", ");
     actuals = chips + `<div class="tbl-cap"><span>${esc(c.name)}${currency ? ` · ${esc(currency)}` : ""}</span>${pill(t("earnings.actuals"), "ok")}</div>`
       + `<div class="tbl-wrap"><table class="tbl" data-testid="actuals"><thead><tr><th>${t("earnings.period")}</th>${metrics.map(m => `<th class="num">${esc(m)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
