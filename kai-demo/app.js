@@ -179,10 +179,15 @@ function reviewQueuePage() {
       + gap(t("gap.queue_decide")));
 }
 
+const soonCheck = (label, key) => `<label class="soon-check" data-soon="${esc(t(key))}"><input type="checkbox" disabled> ${label}</label>`;
+const soonChips = (keys, soonKey) => `<div class="sub-tabs">${keys.map((k, n) =>
+  `<button type="button" class="sub-tab${n ? "" : " on"}" aria-disabled="true" data-soon="${esc(t(soonKey))}">${t(k)}</button>`).join("")}</div>`;
+
 const DELTA_TABS = ["attr", "narrative", "catalyst", "watch", "files"];
 function deltaPage() {
   const body = {
-    attr: gap(t("gap.delta_attr"))
+    attr: soonChips(["delta.bucket_all", "delta.bucket_self", "delta.bucket_team", "delta.bucket_market", "delta.bucket_event"], "soon.delta_bucket")
+      + gap(t("gap.delta_attr"))
       + gap(t("gap.delta_guidance"))
       + gap(t("gap.delta_verdicts")),
     narrative: gap(t("gap.delta_narrative")),
@@ -190,18 +195,26 @@ function deltaPage() {
     watch: gap(t("gap.delta_watch")),
     files: card("", `<p class="meta">${t("delta.files_hint")}</p><div class="actions"><a class="btn" href="#/review">${t("page.review")}</a></div>`),
   }[state.deltaTab] || "";
-  return pageHead(t("page.delta"), t("lead.delta"))
+  const actions = `<div class="actions">${soonCheck(t("delta.show_handled"), "soon.show_handled")}${soonCheck(t("common.dry_run"), "soon.dry_run")}`
+    + `${soonBtn(t("delta.import"), "soon.upload", "btn-brand")}</div>`;
+  const kpis = ["attr", "narrative", "catalyst", "watch"].map(k =>
+    `<button type="button" class="kpi" aria-disabled="true" data-soon="${esc(t("soon.delta_counts"))}"><span class="kpi-v">—</span><span class="kpi-l">${t(`delta.kpi_${k}`)}</span></button>`).join("");
+  return pageHead(t("page.delta"), t("lead.delta"), actions)
+    + `<div class="kpis">${kpis}</div>`
     + `<div class="sub-tabs">${DELTA_TABS.map(k => `<button type="button" class="sub-tab${state.deltaTab === k ? " on" : ""}" data-delta-tab="${k}">${t(`delta.${k}`)}</button>`).join("")}</div>`
     + body;
 }
 
 function semanticsPage() {
-  return pageHead(t("page.semantics"), t("lead.semantics"))
+  const actions = `<div class="actions">${soonBtn(t("semantics.add_edge"), "soon.add_edge")}${soonBtn(t("semantics.run_impact"), "soon.run_impact", "btn-brand")}</div>`;
+  return pageHead(t("page.semantics"), t("lead.semantics"), actions)
     + `<div class="lib-frame">`
     + card(t("semantics.tree"), gap(t("gap.semantics_tree")))
     + `<div>`
     + card(t("semantics.splc"), gap(t("gap.semantics_splc")))
-    + card(t("semantics.drives"), gap(t("gap.semantics_drives")))
+    + card(t("semantics.drives"), soonChips(["semantics.dir_all", "semantics.dir_pos", "semantics.dir_neg"], "soon.drives_dir")
+      + gap(t("gap.semantics_drives"))
+      + `<div class="actions">${soonBtn(t("semantics.shock_up"), "soon.run_impact", "btn-sm")}${soonBtn(t("semantics.shock_down"), "soon.run_impact", "btn-sm")}</div>`)
     + card(t("semantics.records"), gap(t("gap.semantics_records")))
     + `</div></div>`;
 }
@@ -269,14 +282,16 @@ async function earningsPage() {
     actuals = chips + `<div class="row-h"><b>${esc(c.name)}${currency ? ` · ${esc(currency)}` : ""}</b>${pill(t("earnings.actuals"), "ok")}</div>`
       + `<table class="tbl"><thead><tr><th>${t("earnings.period")}</th>${metrics.map(m => `<th>${esc(m)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
   }
-  return pageHead(t("page.earnings"), t("lead.earnings"))
+  const windows = `<div class="sub-tabs tight">${["1d", "7d", "30d", "60d"].map((w, n) =>
+    `<button type="button" class="sub-tab${n ? "" : " on"}" aria-disabled="true" data-soon="${esc(t("soon.earnings_window"))}">${t(`earnings.win_${w}`)}</button>`).join("")}</div>`;
+  return pageHead(t("page.earnings"), t("lead.earnings"), `<div class="actions">${soonCheck(t("common.dry_run"), "soon.dry_run")}</div>`)
     + card(t("earnings.calendar"), gap(t("gap.earnings_calendar")))
     + card(t("earnings.reports"),
       gap(t("gap.earnings_reports"))
       + section("earnings.a", actuals + gap(t("gap.earnings_a")))
       + section("earnings.b", gap(t("gap.earnings_b")))
-      + section("earnings.c", gap(t("gap.earnings_c")))
-      + section("earnings.d", gap(t("gap.earnings_d"))));
+      + section("earnings.c", `<div class="actions">${soonBtn(t("earnings.ai_narrative"), "soon.earnings_ai", "btn-sm")}</div>` + gap(t("gap.earnings_c")))
+      + section("earnings.d", gap(t("gap.earnings_d"))), windows);
 }
 
 async function thesisPage(c) {
