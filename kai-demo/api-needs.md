@@ -58,7 +58,7 @@ backend repo. So:
 | ① a. Catalyst calendar (催化剂日历): upcoming events on covered companies, top 6 | Event entities with `EventProperties`, future `effective_date`, ordered | 🔴 events come from notes (1b) | `GET /v1/home` → `HomeResponse{repeated Entity upcoming_events}` |
 | ① b. Meetings to attend (要听的会议) | static placeholder in the mockup | — | none |
 | ① c. PM tasks (PM 交办事项) | tasks: target, priority, question, due date | ⛔ not in the ontology | parked (decision 4): empty state |
-| ② New information, unreviewed, top 5 (主要新信息) | new sources and new events not yet reviewed | 🔴 needs the review queue (1b) | `HomeResponse.new_items` |
+| ② New information, unreviewed, top 5 (主要新信息) | new sources and new events not yet reviewed | ✅ the first five items of `GET /v1/review-queue` (notes-intake) | `GET /v1/review-queue` |
 | ③ Unresolved views and disagreements, top 5 (主要未解决观点 / 分歧) | open differences: subject, attribute, period, summary | 🔴 comparison (1c), verdicts (step 2) | `HomeResponse.open_differences` |
 | ④ Price moves (主要异动) | daily range vs ±2σ | ⛔ needs `Quote` data (later) | none yet |
 | ⑤ Ask (提问) | the agent, with citations to spans | ✅ `POST /api/chat` (SQLite agent); Postgres-aware agent later | — |
@@ -73,7 +73,7 @@ backend repo. So:
 | Folders, libraries, visibility (私有草稿 / 团队共享 / 合规受限), lock, archive | folder tree, `visibility`, `is_human_locked`, `hidden_archived` on a source | ⛔ not in Kyle's schema; Context owns libraries (`Source.context_library_id`) | stored here, kept movable to Context (decision 3) |
 | Source drawer: text, spans, uploaded original | `Source.content` + `SourceSpan`s | 🔴 1b | `GET /v1/sources/{id}` → `SourceDetail{Source source; repeated SourceSpan spans; …}` |
 | Drawer: what was extracted (属性提取, 结构化 Claim) | the records citing this source's spans: `MetricObservation`, `GuidanceRecord`, `ResearchView`, `Edge` | 🔴 1b | `SourceDetail.records` (a `oneof` per record type) |
-| Upload a file, new page | intake | ✅ `POST /v1/documents/ingest` (to SQLite today; Postgres in 1b) | — |
+| Upload a file, new page | intake | ✅ `POST /v1/documents/ingest`, into Postgres since notes-intake; the page reads `.md` and `.txt` in the browser (other formats need parsing in the backend) | — |
 
 ### Delta (增量采信与信息差)
 

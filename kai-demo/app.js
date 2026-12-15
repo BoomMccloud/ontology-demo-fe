@@ -25,7 +25,7 @@ const cache = new Map();
 // The API's own error text: /v1 answers {error: {message}}, /api answers {detail}.
 const errorText = body => body?.error?.message || (typeof body?.detail === "string" ? body.detail : "");
 async function api(path) {
-  const pm = state.pm ? `${path.includes("?") ? "&" : "?"}pm=${encodeURIComponent(state.pm)}` : "";
+  const pm = state.pm && path.startsWith("/api/") ? `${path.includes("?") ? "&" : "?"}pm=${encodeURIComponent(state.pm)}` : "";
   const url = `${API}${path}${pm}`;
   if (!cache.has(url)) {
     cache.set(url, fetch(url).then(async r => {
@@ -103,7 +103,7 @@ const state = {
 const screenEl = document.getElementById("screen");
 
 // ---- Chrome: PM chooser, coverage chips, menu ----
-async function renderChrome(home, coverage) {
+async function renderChrome(home, coverage, queue) {
   const sel = document.getElementById("pm");
   sel.innerHTML = [`<option value="">${t("desktop.no_pm")}</option>`, ...home.pm_choices.map(p => `<option${p === state.pm ? " selected" : ""}>${esc(p)}</option>`)].join("");
   document.getElementById("today").textContent = t("desktop.today", { date: home.today });
@@ -113,7 +113,7 @@ async function renderChrome(home, coverage) {
   document.getElementById("cov-chips").innerHTML = list.map(c =>
     `<button type="button" class="cov-chip${c.id === state.cov ? " on" : ""}" data-cov="${esc(c.id)}" title="${esc(c.name)}">${esc(c.ticker || c.name)}</button>`).join("")
     || `<span class="sb-note">${t("choose_pm")}</span>`;
-  const badge = { home: home.changed.length, catalysts: home.upcoming.length };
+  const badge = { home: home.changed.length, catalysts: home.upcoming.length, review: queue?.items.length };
   let last = null;
   document.getElementById("nav").innerHTML = PAGES.map(p => {
     const head = p.group && p.group !== last ? `<div class="sb-group">${t(p.group)}</div>` : "";
@@ -126,7 +126,7 @@ async function renderChrome(home, coverage) {
 // ---- Pages ----
 // Home, in Kai's sections ① to ⑤. What the SQLite API serves (questions, coming up, what changed) sits in the
 // matching section; the rest are greyed-out placeholders that say what they wait for.
-async function homePage(home) {
+async function homePage(home, queue) {
   const coming = home.upcoming.map(r => `<a class="row click" href="#/catalysts" data-go-cov="${esc(r.company.id)}">
       <div class="row-h"><b>${glyph(r.polarity)}${esc(r.text)}</b>${pill(esc(r.date), r.date_kind === "by_date" ? "brand" : "")}</div>
       <div class="meta">${esc(r.company.name)} · ${r.date_kind === "by_date" ? t("mobile.event_due") : esc(r.date_kind)}</div></a>`).join("");
@@ -155,8 +155,13 @@ async function homePage(home) {
       + sub(t("home.meetings"), meetings)
       + sub(t("home.pm_tasks"), gap(t("gap.pm_tasks")))
       + `</div>`, "", "span")
-    + card(`② ${t("home.new_info")}`, (changed || empty(t("mobile.empty_changed"))) + gap(t("gap.home_new_info")),
-      `<span class="actions tight">${pill(t("mobile.last_30_days"))}${link("#/review", "home.go_review")}</span>`)
+    + card(`② ${t("home.new_info")}`,
+      sub(t("home.unreviewed"), !queue ? gap(t("home.queue_failed"))
+          : queue.items.length ? queue.items.slice(0, 5).map(queueRow).join("")
+            + (queue.items.length > 5 ? `<div class="meta">${t("home.more_in_queue", { count: queue.items.length - 5 })}</div>` : "")
+          : empty(t("queue.none")), queue ? pill(queue.items.length) : "")
+      + sub(t("mobile.what_changed"), changed || empty(t("mobile.empty_changed")), pill(t("mobile.last_30_days"))),
+      link("#/review", "home.go_review"))
     + card(`③ ${t("home.open_views")}`, gap(t("gap.home_open_views")), link("#/delta", "home.go_handle"))
     + card(`④ ${t("home.price_moves")}`, gap(t("gap.price_moves")))
     + card(`⑤ ${t("home.interact")}`, ix + `<p class="meta">${t("desktop.ask_hint")}</p>
@@ -171,16 +176,17 @@ async function homePage(home) {
 const soonBtn = (label, key, cls = "") => `<button type="button" class="btn ${cls}" aria-disabled="true" data-soon="${esc(t(key))}">${label}</button>`;
 const soonField = (field, key) => `<span class="soon" data-soon="${esc(t(key))}">${field}</span>`;
 
-function libraryPage() {
-  const actions = `<div class="actions">${soonBtn(t("library.connectors"), "soon.connectors")}${soonBtn(t("library.new_page"), "soon.new_page")}`
-    + `${soonBtn(t("library.new_folder"), "soon.new_folder")}${soonBtn(t("library.upload"), "soon.upload", "btn-brand")}</div>`;
+function libraryPage(queue) {
+  const actions = `<div class="actions">${soonBtn(t("library.connectors"), "soon.connectors")}`
+    + `<button type="button" class="btn" data-intake="page">${t("library.new_page")}</button>`
+    + `${soonBtn(t("library.new_folder"), "soon.new_folder")}<button type="button" class="btn btn-brand" data-intake="upload">${t("library.upload")}</button></div>`;
   return pageHead(t("page.library"), t("lead.library"), actions)
     + `<div class="lib-frame">`
     + card("", sub(t("library.libraries"),
         soonField(`<select class="sel" disabled><option>${t("library.all_libraries")}</option></select>`, "soon.library_scope")
         + soonField(`<input class="input" disabled placeholder="${esc(t("library.search"))}">`, "soon.search")
         + `<div class="side-links"><a class="side-link on" href="#/library">${t("library.all")}</a>
-          <a class="side-link" href="#/review">${t("library.inbox")}</a>
+          <a class="side-link" href="#/review">${t("library.inbox")}${queue?.items.length ? ` ${pill(queue.items.length, "brand")}` : ""}</a>
           <span class="side-link off" data-soon="${esc(t("soon.archived"))}">${t("library.archived")}</span>
           <a class="side-link" href="#/semantics">${t("page.semantics")} ↗</a></div>`)
       + sub(t("library.folder_list"), gap(t("gap.library_folders")), soonBtn(t("library.new"), "soon.new_folder", "btn-sm")))
@@ -199,6 +205,10 @@ const fieldRows = (obj, prefix = "") => Object.entries(obj || {}).flatMap(([k, v
   v && typeof v === "object" && !Array.isArray(v) ? fieldRows(v, `${prefix}${k}.`)
     : [[`${prefix}${k}`, Array.isArray(v) ? v.map(x => typeof x === "object" ? JSON.stringify(x) : x).join(", ") : v]]);
 const when = iso => String(iso || "").replace("T", " ").slice(0, 16);
+// One queue item on Home: its type, kind and first fields, linking to the Review queue page.
+const queueRow = it => `<a class="row click" href="#/review"><div class="row-h"><b>${esc(shortType(it.message_type))}</b>`
+  + `${pill(t(it.kind === "REVIEW_ITEM_KIND_CLASSIFICATION" ? "queue.kind_classification" : "queue.kind_record"), it.kind === "REVIEW_ITEM_KIND_CLASSIFICATION" ? "" : "brand")}</div>`
+  + `<div class="meta">${esc(fieldRows(it.message).slice(0, 2).map(([k, v]) => `${k}: ${v}`).join(" · "))}</div></a>`;
 function reviewItem(it) {
   const kind = it.kind === "REVIEW_ITEM_KIND_CLASSIFICATION" ? "classification" : "record";
   const fields = fieldRows(it.message).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
@@ -248,7 +258,7 @@ function deltaPage() {
   }[state.deltaTab] || "";
   const panel = state.deltaTab === "files" ? body : card("", body);
   const actions = `<div class="actions">${soonCheck(t("delta.show_handled"), "soon.show_handled")}${soonCheck(t("common.dry_run"), "soon.dry_run")}`
-    + `${soonBtn(t("delta.import"), "soon.upload", "btn-brand")}</div>`;
+    + `<button type="button" class="btn btn-brand" data-intake="upload">${t("delta.import")}</button></div>`;
   const kpis = ["attr", "narrative", "catalyst", "watch"].map(k =>
     `<button type="button" class="kpi" aria-disabled="true" data-soon="${esc(t("soon.delta_counts"))}"><span class="kpi-v">—</span><span class="kpi-l">${t(`delta.kpi_${k}`)}</span></button>`).join("");
   return pageHead(t("page.delta"), t("lead.delta"), actions)
@@ -370,13 +380,13 @@ async function render() {
   const page = location.hash.replace(/^#\/?/, "").split("/")[0] || "home";
   state.page = PAGES.some(p => p.id === page) ? page : "home";
   try {
-    const [home, coverage] = await Promise.all([api("/api/home"), api("/api/coverage")]);
-    await renderChrome(home, coverage);
+    const [home, coverage, queue] = await Promise.all([api("/api/home"), api("/api/coverage"), api("/v1/review-queue").catch(() => null)]);
+    await renderChrome(home, coverage, queue);
     const company = state.cov ? await api(`/api/companies/${encodeURIComponent(state.cov)}`) : null;
     const needs = fn => company ? fn(company) : pageHead(t(`page.${state.page}`), "") + empty(t("choose_company"));
     screenEl.innerHTML = `<div class="page">${await ({
-      home: () => homePage(home),
-      library: () => libraryPage(),
+      home: () => homePage(home, queue),
+      library: () => libraryPage(queue),
       review: () => reviewQueuePage(),
       delta: () => deltaPage(),
       earnings: () => earningsPage(),
@@ -438,15 +448,43 @@ async function openNote() {
   const c = state.cov ? await api(`/api/companies/${encodeURIComponent(state.cov)}`).catch(() => null) : null;
   document.getElementById("note-heading").textContent = c ? t("mobile.new_note", { name: c.company.name }) : t("nav.notes_new");
   modal.dataset.company = c?.company.id || "";
+  modal.dataset.target = "";
+  modal.querySelector('button[type="submit"]').textContent = t("mobile.process");
   document.getElementById("note-status").textContent = "";
   openLayer(modal);
 }
+// Library and Delta intake: the same dialog, stored into the Postgres ontology as a source with its paragraphs
+// (POST /v1/documents/ingest). An upload reads a .md or .txt file in the browser and fills the dialog to check first.
+function openIntake(mode, title = "", content = "") {
+  const form = document.getElementById("note-form");
+  document.getElementById("note-heading").textContent = t(mode === "upload" ? "intake.upload_h" : "intake.page_h");
+  modal.dataset.target = "source";
+  form.elements.title.value = title; form.elements.content.value = content;
+  modal.querySelector('button[type="submit"]').textContent = t("intake.save");
+  document.getElementById("note-status").textContent = "";
+  openLayer(modal);
+}
+const picker = Object.assign(document.createElement("input"), { type: "file", accept: ".md,.markdown,.txt,text/plain,text/markdown" });
+picker.onchange = async () => {
+  const file = picker.files[0]; picker.value = "";
+  if (!file) return;
+  if (!/\.(md|markdown|txt)$/i.test(file.name)) return toast(t("intake.file_type"));
+  openIntake("upload", file.name.replace(/\.(md|markdown|txt)$/i, ""), await file.text());
+};
 document.getElementById("open-note").onclick = openNote;
 document.getElementById("note-form").onsubmit = async e => {
   e.preventDefault();
   const form = e.target, status = document.getElementById("note-status"), button = form.querySelector('button[type="submit"]');
   if (button.disabled) return;
   button.disabled = true; status.textContent = t("mobile.saving");
+  if (modal.dataset.target === "source") {
+    try {
+      const out = await postJson("/v1/documents/ingest", { title: form.elements.title.value, content: form.elements.content.value }, t("intake.failed"));
+      status.textContent = out.state === "unchanged" ? t("intake.unchanged") : t("intake.stored", { count: out.span_count });
+      cache.clear(); render();
+    } catch (err) { status.textContent = err.message || t("intake.failed"); }
+    button.disabled = false; return;
+  }
   let saved;
   try {
     saved = await postJson("/api/notes", { title: form.elements.title.value, content: form.elements.content.value, company_id: modal.dataset.company || null }, t("mobile.save_failed"));
@@ -488,6 +526,7 @@ screenEl.addEventListener("click", e => {
   const tf = e.target.closest("[data-thesis-filter]"); if (tf) { state.thesisFilter = tf.dataset.thesisFilter; return render(); }
   const ec = e.target.closest("[data-earnings-company]"); if (ec) { state.earnings = ec.dataset.earningsCompany; return render(); }
   if (e.target.closest("[data-open-note]")) return openNote();
+  const ik = e.target.closest("[data-intake]"); if (ik) return ik.dataset.intake === "upload" ? picker.click() : openIntake("page");
   if (e.target.closest("[data-refresh]")) { cache.clear(); render(); return toast(t("home.refreshed")); }
 });
 screenEl.addEventListener("submit", e => {

@@ -36,9 +36,11 @@ API, such as metric names, show as the API returns them.
 
 | Page | Reads |
 | --- | --- |
-| Home | `GET /api/home?pm=`, in Kai's sections ① to ⑤; meetings, PM tasks, open disagreements, skills and feedback are greyed-out placeholders |
+| Home | `GET /api/home?pm=`, in Kai's sections ① to ⑤; ② also lists the first five items of `GET /v1/review-queue`; meetings, PM tasks, open disagreements, skills and feedback are greyed-out placeholders |
 | Review queue | `GET /v1/review-queue` (with `?kind=` for the filter) and `?unclassified=true`; Accept and Discard post to `/v1/review-queue/{id}/accept` and `/discard` with an optional reason |
-| Source library, Delta, Semantics | Nothing yet: Kai's sections, each naming the `/v1` endpoint it waits for (steps 1b and 1c) |
+| Source library, Delta | New page, Upload (`.md` or `.txt`, read in the browser) and Delta's Import store a note with `POST /v1/documents/ingest`; the pending count comes from `GET /v1/review-queue`; the source list, folders and differences wait for their endpoints |
+| Semantics | Nothing yet: Kai's sections, each naming the `/v1` endpoint it waits for (steps 1b and 1c) |
+| Menu badge on Review queue | the number of items in `GET /v1/review-queue` |
 | Earnings | `GET /v1/financials` for section a's reported actuals; the calendar and sections b–d wait for their endpoints |
 | Catalysts, Observations and forecasts, Thesis | `GET /api/home?pm=` and `GET /api/companies/{id}?pm=` for the coverage company chosen in the left menu |
 | Coverage chips | `GET /api/coverage?pm=` |
