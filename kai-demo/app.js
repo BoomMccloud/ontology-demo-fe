@@ -65,6 +65,8 @@ const GROUP_PILL = { alert: "warn", draft: "", watching: "brand", accept: "ok", 
 const pill = (text, cls = "") => `<span class="pill ${cls}">${text}</span>`;
 const card = (title, inner, extra = "", cls = "") => `<section class="card ${cls}">${title ? `<div class="card-h"><span class="card-t">${title}</span>${extra}</div>` : ""}${inner}</section>`;
 const empty = text => `<div class="empty">${esc(text)}</div>`;
+// A sub-section inside a card: a heading with a rule under it, an optional control on its right, then its body.
+const sub = (title, inner, extra = "") => `<section class="sub"><div class="sub-h"><span>${title}</span>${extra}</div>${inner}</section>`;
 // A part of the page the API can't fill yet: says what is missing, never invents it.
 const gap = text => `<div class="gap"><b>${t("missing")}</b> ${esc(text)}</div>`;
 const pageHead = (title, lead, actions = "") => `<div class="page-head"><div><h1>${title}</h1>${lead ? `<p class="lead">${esc(lead)}</p>` : ""}</div>${actions}</div>`;
@@ -144,12 +146,12 @@ async function homePage(home) {
   const link = (href, key) => `<a class="btn btn-sm" href="${href}">${t(key)}</a>`;
   return pageHead(t("page.home"), t("lead.home"), `<div class="actions"><button type="button" class="btn" data-refresh>${t("home.refresh")}</button></div>`)
     + `<div class="grid-2">`
-    + card(`① ${t("home.todo")}`, `<div class="grid-3 inner">
-        <div><div class="sub-t">${t("home.catalyst_calendar")}</div>
-          ${todo ? `<div class="sub-t meta">${t("mobile.question")}</div>${todo}<div class="sub-t meta">${t("home.coming_up")}</div>` : ""}
-          ${coming || empty(t("mobile.empty_coming"))}</div>
-        <div><div class="sub-t">${t("home.meetings")}</div>${meetings}</div>
-        <div><div class="sub-t">${t("home.pm_tasks")}</div>${gap(t("gap.pm_tasks"))}</div></div>`, "", "span")
+    + card(`① ${t("home.todo")}`, `<div class="grid-3 inner">`
+      + sub(t("home.catalyst_calendar"), (todo ? `<div class="sub-l">${t("mobile.question")}</div>${todo}<div class="sub-l">${t("home.coming_up")}</div>` : "")
+        + (coming || empty(t("mobile.empty_coming"))))
+      + sub(t("home.meetings"), meetings)
+      + sub(t("home.pm_tasks"), gap(t("gap.pm_tasks")))
+      + `</div>`, "", "span")
     + card(`② ${t("home.new_info")}`, (changed || empty(t("mobile.empty_changed"))) + gap(t("gap.home_new_info")),
       `<span class="actions tight">${pill(t("mobile.last_30_days"))}${link("#/review", "home.go_review")}</span>`)
     + card(`③ ${t("home.open_views")}`, gap(t("gap.home_open_views")), link("#/delta", "home.go_handle"))
@@ -171,15 +173,14 @@ function libraryPage() {
     + `${soonBtn(t("library.new_folder"), "soon.new_folder")}${soonBtn(t("library.upload"), "soon.upload", "btn-brand")}</div>`;
   return pageHead(t("page.library"), t("lead.library"), actions)
     + `<div class="lib-frame">`
-    + card("", `<div class="sub-t">${t("library.libraries")}</div>`
-      + soonField(`<select class="sel" disabled><option>${t("library.all_libraries")}</option></select>`, "soon.library_scope")
-      + soonField(`<input class="input" disabled placeholder="${esc(t("library.search"))}">`, "soon.search")
-      + `<a class="side-link on" href="#/library">${t("library.all")}</a>
-        <a class="side-link" href="#/review">${t("library.inbox")}</a>
-        <span class="side-link off" data-soon="${esc(t("soon.archived"))}">${t("library.archived")}</span>
-        <a class="side-link" href="#/semantics">${t("page.semantics")} ↗</a>
-        <div class="row-h folder-h"><span class="sub-t">${t("library.folder_list")}</span>${soonBtn(t("library.new"), "soon.new_folder", "btn-sm")}</div>`
-      + gap(t("gap.library_folders")))
+    + card("", sub(t("library.libraries"),
+        soonField(`<select class="sel" disabled><option>${t("library.all_libraries")}</option></select>`, "soon.library_scope")
+        + soonField(`<input class="input" disabled placeholder="${esc(t("library.search"))}">`, "soon.search")
+        + `<div class="side-links"><a class="side-link on" href="#/library">${t("library.all")}</a>
+          <a class="side-link" href="#/review">${t("library.inbox")}</a>
+          <span class="side-link off" data-soon="${esc(t("soon.archived"))}">${t("library.archived")}</span>
+          <a class="side-link" href="#/semantics">${t("page.semantics")} ↗</a></div>`)
+      + sub(t("library.folder_list"), gap(t("gap.library_folders")), soonBtn(t("library.new"), "soon.new_folder", "btn-sm")))
     + card(t("library.all"),
       gap(t("gap.library_sources"))
       + gap(t("gap.library_source_detail")))
@@ -209,6 +210,7 @@ function deltaPage() {
     watch: gap(t("gap.delta_watch")),
     files: card("", `<p class="meta">${t("delta.files_hint")}</p><div class="actions"><a class="btn" href="#/review">${t("page.review")}</a></div>`),
   }[state.deltaTab] || "";
+  const panel = state.deltaTab === "files" ? body : card("", body);
   const actions = `<div class="actions">${soonCheck(t("delta.show_handled"), "soon.show_handled")}${soonCheck(t("common.dry_run"), "soon.dry_run")}`
     + `${soonBtn(t("delta.import"), "soon.upload", "btn-brand")}</div>`;
   const kpis = ["attr", "narrative", "catalyst", "watch"].map(k =>
@@ -216,7 +218,7 @@ function deltaPage() {
   return pageHead(t("page.delta"), t("lead.delta"), actions)
     + `<div class="kpis">${kpis}</div>`
     + `<div class="sub-tabs">${DELTA_TABS.map(k => `<button type="button" class="sub-tab${state.deltaTab === k ? " on" : ""}" data-delta-tab="${k}">${t(`delta.${k}`)}</button>`).join("")}</div>`
-    + body;
+    + panel;
 }
 
 function semanticsPage() {
@@ -257,9 +259,9 @@ async function observationsPage(c) {
   return pageHead(t("page.observations"), t("lead.observations", { name: c.company.name }))
     + `<div class="grid-2">`
     + card(`${m ? glyph(m.sentiment) : ""}${t("obs.market")}`, m ? `<p class="stmt">${esc(m.summary)}</p>
-        <div class="sub-t">${t("mobile.theses")}</div>
+        <div class="sub-l">${t("mobile.theses")}</div>
         ${m.market_theses.map(x => `<div class="side">${glyph(x.sentiment)}${esc(x.statement)}</div>`).join("") || empty(t("mobile.empty_stored"))}
-        <div class="sub-t">${t("mobile.earlier_versions")}</div>
+        <div class="sub-l">${t("mobile.earlier_versions")}</div>
         ${m.earlier_versions.map(p => `<div class="side"><span class="meta">${esc(p.as_of)}</span> ${glyph(p.sentiment)}${esc(p.summary)}</div>`).join("") || empty(t("mobile.empty_stored"))}`
         : empty(t("mobile.empty_market")), m?.as_of ? pill(esc(m.as_of)) : "")
     + card(t("obs.differences"), diffs.map(x => `<div class="row"><b>${glyph(x.sentiment)}${esc(x.statement)}</b>
@@ -275,7 +277,7 @@ const amount = v => Math.abs(v) >= 1e6
   : new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(v);
 async function earningsPage() {
   const { companies } = await api("/v1/financials");
-  const section = (key, inner) => `<div class="sec-h">${t(key)}</div>${inner}`;
+  const section = (key, inner) => sub(t(key), inner);
   let actuals = empty(t("earnings.none"));
   if (companies.length) {
     const c = companies.find(x => x.id === state.earnings) || companies[0];
@@ -293,7 +295,7 @@ async function earningsPage() {
     const rows = periods.map(p => `<tr><td><b>${esc(p.fiscal_period || days(p))}</b>
         <div class="meta">${esc(days(p))}</div></td>${metrics.map(m => cell(p, m)).join("")}</tr>`).join("");
     const currency = [...new Set(c.values.map(v => v.currency).filter(Boolean))].join(", ");
-    actuals = chips + `<div class="row-h"><b>${esc(c.name)}${currency ? ` · ${esc(currency)}` : ""}</b>${pill(t("earnings.actuals"), "ok")}</div>`
+    actuals = chips + `<div class="tbl-cap"><span>${esc(c.name)}${currency ? ` · ${esc(currency)}` : ""}</span>${pill(t("earnings.actuals"), "ok")}</div>`
       + `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${t("earnings.period")}</th>${metrics.map(m => `<th class="num">${esc(m)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   const windows = `<div class="sub-tabs chips tight">${["1d", "7d", "30d", "60d"].map((w, n) =>
