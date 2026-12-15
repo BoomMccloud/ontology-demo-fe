@@ -36,7 +36,7 @@ API, such as metric names, show as the API returns them.
 
 | Page | Reads |
 | --- | --- |
-| Home | `GET /api/home?pm=` |
+| Home | `GET /api/home?pm=`, in Kai's sections ① to ⑤; meetings, PM tasks, open disagreements, skills and feedback are greyed-out placeholders |
 | Source library, Review queue, Delta, Semantics | Nothing yet: Kai's sections, each naming the `/v1` endpoint it waits for (steps 1b and 1c) |
 | Earnings | `GET /v1/financials` for section a's reported actuals; the calendar and sections b–d wait for their endpoints |
 | Catalysts, Observations and forecasts, Thesis | `GET /api/home?pm=` and `GET /api/companies/{id}?pm=` for the coverage company chosen in the left menu |
@@ -45,7 +45,8 @@ API, such as metric names, show as the API returns them.
 | Paste a note | `POST /api/notes`, then `GET /api/jobs/{job_id}` until it finishes |
 
 Skills, and parts of the other pages, need records or endpoints the API
-doesn't have yet. Each says what is missing.
+doesn't have yet. Each says what is missing. Kai's controls that can't work
+yet are greyed out; clicking one says what it waits for.
 
 ## Run it
 
