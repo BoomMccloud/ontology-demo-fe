@@ -204,7 +204,13 @@ const shortType = name => String(name || "").split(".").pop();
 const fieldRows = (obj, prefix = "") => Object.entries(obj || {}).flatMap(([k, v]) =>
   v && typeof v === "object" && !Array.isArray(v) ? fieldRows(v, `${prefix}${k}.`)
     : [[`${prefix}${k}`, Array.isArray(v) ? v.map(x => typeof x === "object" ? JSON.stringify(x) : x).join(", ") : v]]);
-const when = iso => String(iso || "").replace("T", " ").slice(0, 16);
+// A moment from the API (ISO 8601 with its UTC offset) in the reader's local time, e.g. 2026-12-15 19:42.
+const pad = n => String(n).padStart(2, "0");
+const when = iso => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? String(iso || "")
+    : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 // One queue item on Home: its type, kind and first fields, linking to the Review queue page.
 const queueRow = it => `<a class="row click" href="#/review"><div class="row-h"><b>${esc(shortType(it.message_type))}</b>`
   + `${pill(t(it.kind === "REVIEW_ITEM_KIND_CLASSIFICATION" ? "queue.kind_classification" : "queue.kind_record"), it.kind === "REVIEW_ITEM_KIND_CLASSIFICATION" ? "" : "brand")}</div>`
@@ -336,7 +342,7 @@ async function earningsPage() {
       const v = c.values.find(x => x.metric === m && days(x) === days(p));
       if (!v) return '<td class="num"></td>';
       const shown = v.low === v.high ? amount(v.low) : `${amount(v.low)} – ${amount(v.high)}`;
-      return `<td class="num" title="${esc(t("earnings.as_of", { date: v.as_of || "" }))}">${esc(shown)}</td>`;
+      return `<td class="num" title="${esc(t("earnings.as_of", { date: (v.as_of || "").slice(0, 10) }))}">${esc(shown)}</td>`;
     };
     const rows = periods.map(p => `<tr><td><b>${esc(p.fiscal_period || days(p))}</b>
         <div class="meta">${esc(days(p))}</div></td>${metrics.map(m => cell(p, m)).join("")}</tr>`).join("");
