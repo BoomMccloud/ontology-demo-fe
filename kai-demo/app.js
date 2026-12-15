@@ -82,6 +82,7 @@ const state = {
   page: "home",
   reviewTab: "narratives",
   thesisFilter: "all",
+  earnings: "",
   chat: { session: "", log: [], busy: false },
 };
 const screenEl = document.getElementById("screen");
@@ -234,6 +235,36 @@ async function observationsPage(c) {
     + `</div>`;
 }
 
+// Earnings: each company's reported actuals from GET /v1/financials, the current value (latest vintage) of every
+// period and metric as the backend chose it. Guidance and expectations aren't stored yet.
+const amount = v => Math.abs(v) >= 1e6
+  ? new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 2 }).format(v)
+  : new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(v);
+async function earningsPage() {
+  const { companies } = await api("/v1/financials");
+  const head = pageHead(t("page.earnings"), t("lead.earnings_actuals"));
+  const later = card("", gap("Earnings dates, guidance and the outlook against expectations aren't stored yet: they will come from notes."), "", "span");
+  if (!companies.length) return head + card("", empty(t("earnings.none"))) + later;
+  const c = companies.find(x => x.id === state.earnings) || companies[0];
+  const chips = companies.length > 1 ? `<div class="sub-tabs">${companies.map(x =>
+    `<button type="button" class="sub-tab${x.id === c.id ? " on" : ""}" data-earnings-company="${esc(x.id)}">${esc(x.ticker || x.name)}</button>`).join("")}</div>` : "";
+  const metrics = [...new Set(c.values.map(v => v.metric))];
+  const days = v => v.period ? `${v.period.start} – ${v.period.end}` : "";
+  const periods = [...new Map(c.values.map(v => [days(v), v])).values()];
+  const cell = (p, m) => {
+    const v = c.values.find(x => x.metric === m && days(x) === days(p));
+    if (!v) return "<td></td>";
+    const shown = v.low === v.high ? amount(v.low) : `${amount(v.low)} – ${amount(v.high)}`;
+    return `<td title="${esc(t("earnings.as_of", { date: v.as_of || "" }))}">${esc(shown)}</td>`;
+  };
+  const rows = periods.map(p => `<tr><td><b>${esc(p.fiscal_period || days(p))}</b>
+      <div class="meta">${esc(days(p))}</div></td>${metrics.map(m => cell(p, m)).join("")}</tr>`).join("");
+  const currency = [...new Set(c.values.map(v => v.currency).filter(Boolean))].join(", ");
+  return head + chips
+    + card(`${esc(c.name)}${currency ? ` · ${esc(currency)}` : ""}`, `<table class="tbl"><thead><tr><th>${t("earnings.period")}</th>${metrics.map(m => `<th>${esc(m)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`, pill(t("earnings.actuals"), "ok"))
+    + later;
+}
+
 async function thesisPage(c) {
   const live = c.theses.filter(x => !x.archived);
   const counts = GROUP_ORDER.map(g => [g, c.theses.filter(x => x.group === g).length]).filter(([, n]) => n);
@@ -266,7 +297,7 @@ async function render() {
       home: () => homePage(home),
       library: () => needs(libraryPage),
       review: () => needs(reviewPage),
-      earnings: () => gapPage("earnings", t("lead.earnings"), "Earnings dates for each company, and each report's actuals, guidance and outlook against expectations."),
+      earnings: () => earningsPage(),
       graph: () => gapPage("graph", company ? t("lead.graph", { name: company.company.name }) : "", "A company's links (suppliers, customers, themes it is exposed to). Adding or locking a link would go through the corrections endpoint, which exists."),
       catalysts: () => needs(c => catalystsPage(home, c)),
       observations: () => needs(observationsPage),
@@ -356,6 +387,7 @@ screenEl.addEventListener("click", e => {
   const soon = e.target.closest("[data-soon]"); if (soon) { e.preventDefault(); return toast(`${t("missing")}: ${soon.dataset.soon}.`); }
   const rt = e.target.closest("[data-review-tab]"); if (rt) { state.reviewTab = rt.dataset.reviewTab; return render(); }
   const tf = e.target.closest("[data-thesis-filter]"); if (tf) { state.thesisFilter = tf.dataset.thesisFilter; return render(); }
+  const ec = e.target.closest("[data-earnings-company]"); if (ec) { state.earnings = ec.dataset.earningsCompany; return render(); }
   if (e.target.closest("[data-open-note]")) return openNote();
 });
 screenEl.addEventListener("submit", e => {
