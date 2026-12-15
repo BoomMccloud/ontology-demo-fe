@@ -71,6 +71,10 @@ h1 { font-size:20px; font-weight:900; margin:0; letter-spacing:-.02em; }
 .lib-frame { display:grid; grid-template-columns:230px minmax(0,1fr); gap:14px; align-items:start; }
 .side-link { display:block; padding:7px 11px; border-radius:var(--pill); font-size:12.4px; font-weight:700; color:var(--text-2); margin-bottom:3px; }
 .side-link:hover { background:var(--soft); } .side-link.on { background:var(--brand); color:var(--brand-ink); }
+.side-link.off { opacity:.5; cursor:not-allowed; } .side-link.off:hover { background:none; }
+.soon { display:block; margin-bottom:8px; cursor:not-allowed; }
+.soon > select, .soon > input { width:100%; opacity:.55; pointer-events:none; }
+.folder-h { align-items:center; margin-top:12px; } .folder-h .sub-t { margin:0; }
 .row { display:block; padding:9px 11px; border-radius:9px; background:var(--soft); margin-bottom:7px; font-size:12px; overflow-wrap:anywhere; }
 .row.click { cursor:pointer; } .row.click:hover { background:var(--accent-soft); }
 .row-h { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }

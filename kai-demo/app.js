@@ -148,11 +148,23 @@ async function homePage(home) {
 
 // Library, Review, Delta and Semantics read the Postgres ontology. None of their endpoints exist yet, so each
 // section of Kai's layout says which endpoint it waits for (kai-demo/api-needs.md).
+// A control Kai's layout has but the API can't serve yet: greyed out, and a click says what it waits for.
+const soonBtn = (label, key, cls = "") => `<button type="button" class="btn ${cls}" aria-disabled="true" data-soon="${esc(t(key))}">${label}</button>`;
+const soonField = (field, key) => `<span class="soon" data-soon="${esc(t(key))}">${field}</span>`;
+
 function libraryPage() {
-  return pageHead(t("page.library"), t("lead.library"))
+  const actions = `<div class="actions">${soonBtn(t("library.connectors"), "soon.connectors")}${soonBtn(t("library.new_page"), "soon.new_page")}`
+    + `${soonBtn(t("library.new_folder"), "soon.new_folder")}${soonBtn(t("library.upload"), "soon.upload", "btn-brand")}</div>`;
+  return pageHead(t("page.library"), t("lead.library"), actions)
     + `<div class="lib-frame">`
-    + card(t("library.folders"), `<a class="side-link on" href="#/library">${t("library.all")}</a>
-        <a class="side-link" href="#/review">${t("library.inbox")}</a>`
+    + card("", `<div class="sub-t">${t("library.libraries")}</div>`
+      + soonField(`<select class="sel" disabled><option>${t("library.all_libraries")}</option></select>`, "soon.library_scope")
+      + soonField(`<input class="input" disabled placeholder="${esc(t("library.search"))}">`, "soon.search")
+      + `<a class="side-link on" href="#/library">${t("library.all")}</a>
+        <a class="side-link" href="#/review">${t("library.inbox")}</a>
+        <span class="side-link off" data-soon="${esc(t("soon.archived"))}">${t("library.archived")}</span>
+        <a class="side-link" href="#/semantics">${t("page.semantics")} ↗</a>
+        <div class="row-h folder-h"><span class="sub-t">${t("library.folder_list")}</span>${soonBtn(t("library.new"), "soon.new_folder", "btn-sm")}</div>`
       + gap(t("gap.library_folders")))
     + card(t("library.all"),
       gap(t("gap.library_sources"))
@@ -387,7 +399,7 @@ document.getElementById("cov-chips").onclick = e => {
 screenEl.addEventListener("click", e => {
   const go = e.target.closest("[data-go-cov]");
   if (go) { state.cov = go.dataset.goCov; remember.set("ontalpha.desktop.company", state.cov); if (go.dataset.delta) state.deltaTab = go.dataset.delta; }
-  const soon = e.target.closest("[data-soon]"); if (soon) { e.preventDefault(); return toast(`${t("missing")}: ${soon.dataset.soon}.`); }
+  const soon = e.target.closest("[data-soon]"); if (soon) { e.preventDefault(); return toast(t("soon.toast", { what: soon.dataset.soon })); }
   const dt = e.target.closest("[data-delta-tab]"); if (dt) { state.deltaTab = dt.dataset.deltaTab; return render(); }
   const tf = e.target.closest("[data-thesis-filter]"); if (tf) { state.thesisFilter = tf.dataset.thesisFilter; return render(); }
   const ec = e.target.closest("[data-earnings-company]"); if (ec) { state.earnings = ec.dataset.earningsCompany; return render(); }
