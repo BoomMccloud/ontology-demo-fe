@@ -69,7 +69,7 @@ backend repo. So:
 | Section | Needs | Status | Endpoint (proposed) |
 |---|---|---|---|
 | Source list (cards): title, date, format badge, visibility, lock, confidence | `Source` list with a span count | 🔴 Postgres sources arrive in 1b (FMP responses are stored today) | `GET /v1/sources?filter=&q=` → `repeated Source` |
-| Inbox, "pending review" (待审新增) | sources or extractions awaiting review | 🔴 review queue (1b) | `GET /v1/review-queue` |
+| Inbox, "pending review" (待审新增) | sources or extractions awaiting review | ✅ the Review queue page | `GET /v1/review-queue` |
 | Folders, libraries, visibility (私有草稿 / 团队共享 / 合规受限), lock, archive | folder tree, `visibility`, `is_human_locked`, `hidden_archived` on a source | ⛔ not in Kyle's schema; Context owns libraries (`Source.context_library_id`) | stored here, kept movable to Context (decision 3) |
 | Source drawer: text, spans, uploaded original | `Source.content` + `SourceSpan`s | 🔴 1b | `GET /v1/sources/{id}` → `SourceDetail{Source source; repeated SourceSpan spans; …}` |
 | Drawer: what was extracted (属性提取, 结构化 Claim) | the records citing this source's spans: `MetricObservation`, `GuidanceRecord`, `ResearchView`, `Edge` | 🔴 1b | `SourceDetail.records` (a `oneof` per record type) |
@@ -84,7 +84,7 @@ backend repo. So:
 | 2. Narratives and causality (叙事与因果): narratives with evidence, beat/miss attribution, new relationships | `NarrativeVersion`; events; new `Edge`s (not human-locked) | 🔴 edges and events 1b; narratives later | `GET /v1/differences?kind=relation` first |
 | 3. Catalyst expectation gaps (催化剂预期差) | events whose timing or likelihood changed | 🔴 1b events, 1c comparison | `Difference` on events |
 | Watchlist (观察库) | items a researcher chose to watch | 🔴 step 2 (verdicts); localStorage in the mockup | — |
-| Raw-file acceptance (原始文件采信) | review state of each source, accept | 🔴 review queue (1b) | `GET /v1/review-queue`, `POST /v1/review-queue/{id}/accept` |
+| Raw-file acceptance (原始文件采信) | review state of each source, accept | ✅ the Review queue page | `GET /v1/review-queue`, `POST /v1/review-queue/{id}/accept` |
 | Decisions (采信 / 两者都对 / 观察 / 不采信) with a reason | stored verdicts with author | 🔴 step 2 | `POST /v1/verdicts` |
 
 ### Earnings (财报事件)
@@ -110,14 +110,16 @@ backend repo. So:
 
 ### Review queue (new page, not in the mockup)
 
+Wired on 2026-12-15 to the notes-intake API. Nothing produces items until `notes-extraction`; the local check used mock items.
+
 The mockup only shows pieces of review (Library's inbox, Delta's raw-file acceptance). A page of its own lists what
 the models proposed and lets a researcher accept or discard each item (decision 1).
 
 | Section | Needs | Status | Endpoint (proposed) |
 |---|---|---|---|
-| Pending items: the proposed record, its source span, the model, when | the queue's items, each holding a proposed ontology message and the span it cites | 🔴 review queue (1b) | `GET /v1/review-queue` → `repeated ReviewItem` |
-| Accept or discard, with a reason | a write that stores the decision; accept also writes the ontology record | 🔴 1b | `POST /v1/review-queue/{id}/accept`, `…/discard` |
-| The same review over MCP | list, accept, discard as MCP tools for agents | 🔴 1b | MCP tools that call the same backend path as the two endpoints |
+| Pending items: the proposed record, its source span, the model, when | the queue's items, each holding a proposed ontology message and the span it cites | ✅ served (notes-intake); 🔴 the source's title and the cited span's text aren't returned | `GET /v1/review-queue`; title and span text need `GET /v1/sources/{id}` or span text in each item |
+| Accept or discard, with a reason | a write that stores the decision; accept also writes the ontology record | ✅ served (notes-intake) | `POST /v1/review-queue/{id}/accept`, `…/discard` |
+| The same review over MCP | list, accept, discard as MCP tools for agents | ✅ served (notes-intake) | MCP tools that call the same backend path as the two endpoints |
 
 ## 3. Decisions from Mr. User (2026-12-15)
 

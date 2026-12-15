@@ -282,6 +282,11 @@ dashed.
 - **Top bar:** logo, product name and mode pill on the left; language, who you are, Ask and Paste a note on the
   right.
 
+### Review items
+- A data row (Soft fill) per proposal: the record type in bold, its kind as a pill (Signal Blue for a record), a
+  Warn pill when it needs the analyst, its fields as a label/value list (labels in Label size, Ink 3), then who
+  proposed it and when, then a reason field with a small primary Accept and a small Discard.
+
 ### Tables
 - Label-size headers over a 2px Ink rule; rows separated by Divider lines; 8px × 12px cells; numbers right-aligned
   in tabular figures; a caption line above (company and currency, with its status pill).

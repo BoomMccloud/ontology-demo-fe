@@ -16,8 +16,9 @@ change to one design stays in its folder. Designs share only `config.js` and
   changed, what is coming up, questions, differences. The app displays them and
   doesn't recompute them. If a screen needs something the API doesn't return,
   stop and say which endpoint or field is missing. Don't derive it here.
-- Writes go only through the backend's job endpoints (`POST /api/...`). The app
-  never writes anything else.
+- Writes go only through the backend's write endpoints: its job endpoints
+  (`POST /api/...`) and the review queue's accept and discard
+  (`POST /v1/review-queue/{id}/accept|discard`). The app never writes anything else.
 - Leave out empty fields and show empty states.
 - Shared labels live in `shared/labels.js`; a design may add its own in its
   folder. Copy new ones from the backend's `src/stock_ontology/locales/en.json`

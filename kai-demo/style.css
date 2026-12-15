@@ -137,6 +137,10 @@ h1 { font-size:var(--fs-xl); font-weight:var(--fw-bold); margin:0; letter-spacin
 .actions.tight { margin-top:0; align-items:center; }
 .verdict { display:flex; gap:var(--sp-6); align-items:center; flex-wrap:wrap; margin-top:var(--sp-12); }
 .verdict .input { flex:1 1 220px; min-width:180px; }
+.review-item { padding:var(--sp-12); }
+.fields { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:var(--sp-2) var(--sp-12); margin:var(--sp-8) 0; }
+.fields dt { font-size:var(--fs-xs); color:var(--text-3); }
+.fields dd { margin:0; font-size:var(--fs-sm); overflow-wrap:anywhere; }
 .pill { display:inline-flex; align-items:center; gap:var(--sp-4); font-size:var(--fs-xs); font-weight:var(--fw-semi); padding:var(--sp-2) var(--sp-8); border-radius:var(--pill); background:var(--soft); border:1px solid var(--border); color:var(--text-2); white-space:nowrap; }
 .pill.ok { background:var(--ok-bg); color:var(--ok); border-color:transparent; }
 .pill.warn { background:var(--warn-bg); color:var(--warn); border-color:transparent; }

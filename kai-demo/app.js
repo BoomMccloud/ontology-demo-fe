@@ -22,13 +22,15 @@ const t = (key, vars = {}) => (LABELS[lang][key] ?? LABELS.en[key] ?? key).repla
 
 // ---- API ----
 const cache = new Map();
+// The API's own error text: /v1 answers {error: {message}}, /api answers {detail}.
+const errorText = body => body?.error?.message || (typeof body?.detail === "string" ? body.detail : "");
 async function api(path) {
   const pm = state.pm ? `${path.includes("?") ? "&" : "?"}pm=${encodeURIComponent(state.pm)}` : "";
   const url = `${API}${path}${pm}`;
   if (!cache.has(url)) {
     cache.set(url, fetch(url).then(async r => {
       const body = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : `${r.status} ${r.statusText}`);
+      if (!r.ok) throw new Error(errorText(body) || `${r.status} ${r.statusText}`);
       return body;
     }).catch(err => { cache.delete(url); throw err; }));
   }
@@ -37,7 +39,7 @@ async function api(path) {
 async function postJson(path, body, fallback) {
   const r = await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const result = await r.json().catch(() => ({}));
-  if (!r.ok && !result.reply) throw new Error(typeof result.detail === "string" ? result.detail : fallback);
+  if (!r.ok && !result.reply) throw new Error(errorText(result) || fallback);
   return result;
 }
 async function waitForJob(jobId, fallback) {
@@ -93,6 +95,7 @@ const state = {
   cov: remember.get("ontalpha.desktop.company"),
   page: "home",
   deltaTab: "attr",
+  reviewKind: "all",
   thesisFilter: "all",
   earnings: "",
   chat: { session: "", log: [], busy: false },
@@ -187,11 +190,44 @@ function libraryPage() {
     + `</div>`;
 }
 
-function reviewQueuePage() {
+// Review queue: what the models proposed, waiting outside the ontology (GET /v1/review-queue). A researcher accepts
+// or discards each item (POST /v1/review-queue/{id}/accept or /discard); agents use the same path through MCP.
+const REVIEW_KINDS = [["all", ""], ["record", "REVIEW_ITEM_KIND_RECORD"], ["classification", "REVIEW_ITEM_KIND_CLASSIFICATION"]];
+const shortType = name => String(name || "").split(".").pop();
+// The proposed message's fields as returned, a nested field by its path.
+const fieldRows = (obj, prefix = "") => Object.entries(obj || {}).flatMap(([k, v]) =>
+  v && typeof v === "object" && !Array.isArray(v) ? fieldRows(v, `${prefix}${k}.`)
+    : [[`${prefix}${k}`, Array.isArray(v) ? v.map(x => typeof x === "object" ? JSON.stringify(x) : x).join(", ") : v]]);
+const when = iso => String(iso || "").replace("T", " ").slice(0, 16);
+function reviewItem(it) {
+  const kind = it.kind === "REVIEW_ITEM_KIND_CLASSIFICATION" ? "classification" : "record";
+  const fields = fieldRows(it.message).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  return `<div class="row review-item" data-item="${esc(it.item_id)}">
+    <div class="row-h"><b>${esc(shortType(it.message_type))}</b><span class="actions tight">${pill(t(`queue.kind_${kind}`), kind === "record" ? "brand" : "")}${it.needs_analyst ? pill(t("queue.needs_analyst"), "warn") : ""}</span></div>
+    ${fields ? `<dl class="fields">${fields}</dl>` : ""}
+    ${it.needs_analyst && it.analyst_reason ? `<div class="meta">${esc(it.analyst_reason)}</div>` : ""}
+    <div class="meta">${esc(t("queue.proposed_by", { who: it.proposed_by, when: when(it.recorded_at) }))}</div>
+    <div class="verdict"><input class="input" name="reason" maxlength="2000" placeholder="${esc(t("queue.reason"))}" aria-label="${esc(t("queue.reason"))}">
+      <button type="button" class="btn btn-sm btn-brand" data-decide="accept">${t("queue.accept")}</button>
+      <button type="button" class="btn btn-sm" data-decide="discard">${t("queue.discard")}</button></div>
+  </div>`;
+}
+async function reviewQueuePage() {
+  const kind = (REVIEW_KINDS.find(([k]) => k === state.reviewKind) || REVIEW_KINDS[0])[1];
+  const [queue, unclassified] = await Promise.all([
+    api(`/v1/review-queue${kind ? `?kind=${kind}` : ""}`),
+    api("/v1/review-queue?unclassified=true"),
+  ]);
+  const tabs = `<div class="sub-tabs chips">${REVIEW_KINDS.map(([k]) =>
+    `<button type="button" class="sub-tab${(state.reviewKind || "all") === k ? " on" : ""}" data-review-kind="${k}">${t(`queue.kinds_${k}`)}</button>`).join("")}</div>`;
+  const sources = unclassified.unclassified_sources || [];
   return pageHead(t("page.review"), t("lead.review_queue"))
-    + card(t("queue.pending"),
-      gap(t("gap.queue_items"))
-      + gap(t("gap.queue_decide")));
+    + card(t("queue.pending"), tabs
+        + (queue.items.length ? queue.items.map(reviewItem).join("") : empty(t("queue.none")))
+        + gap(t("gap.queue_source_text")), pill(queue.items.length))
+    + card(t("queue.unclassified"), sources.length
+        ? sources.map(s => `<div class="row"><div class="row-h"><b>${esc(s.title || s.source_id)}</b><span class="meta">${esc(when(s.recorded_at))}</span></div></div>`).join("")
+        : empty(t("queue.unclassified_none")), pill(sources.length));
 }
 
 const soonCheck = (label, key) => `<label class="soon-check" data-soon="${esc(t(key))}"><input type="checkbox" disabled> ${label}</label>`;
@@ -421,6 +457,21 @@ document.getElementById("note-form").onsubmit = async e => {
   button.disabled = false;
 };
 
+// Accept or discard a review item, with the reason typed beside it, then read the queue again.
+async function decide(button) {
+  const row = button.closest("[data-item]"); if (!row || button.disabled) return;
+  const reason = row.querySelector('[name="reason"]').value.trim();
+  row.querySelectorAll("button, input").forEach(el => { el.disabled = true; });
+  try {
+    await postJson(`/v1/review-queue/${encodeURIComponent(row.dataset.item)}/${button.dataset.decide}`, reason ? { reason } : {}, t("queue.decide_failed"));
+    toast(t(button.dataset.decide === "accept" ? "queue.accepted" : "queue.discarded"));
+    cache.clear(); render();
+  } catch (err) {
+    toast(err.message || t("queue.decide_failed"));
+    row.querySelectorAll("button, input").forEach(el => { el.disabled = false; });
+  }
+}
+
 // ---- Page events ----
 document.getElementById("pm").onchange = e => { state.pm = e.target.value; remember.set("ontalpha.pm", state.pm); cache.clear(); render(); };
 document.getElementById("cov-chips").onclick = e => {
@@ -432,6 +483,8 @@ screenEl.addEventListener("click", e => {
   if (go) { state.cov = go.dataset.goCov; remember.set("ontalpha.desktop.company", state.cov); if (go.dataset.delta) state.deltaTab = go.dataset.delta; }
   const soon = e.target.closest("[data-soon]"); if (soon) { e.preventDefault(); return toast(t("soon.toast", { what: soon.dataset.soon })); }
   const dt = e.target.closest("[data-delta-tab]"); if (dt) { state.deltaTab = dt.dataset.deltaTab; return render(); }
+  const rk = e.target.closest("[data-review-kind]"); if (rk) { state.reviewKind = rk.dataset.reviewKind; return render(); }
+  const dec = e.target.closest("[data-decide]"); if (dec) return decide(dec);
   const tf = e.target.closest("[data-thesis-filter]"); if (tf) { state.thesisFilter = tf.dataset.thesisFilter; return render(); }
   const ec = e.target.closest("[data-earnings-company]"); if (ec) { state.earnings = ec.dataset.earningsCompany; return render(); }
   if (e.target.closest("[data-open-note]")) return openNote();
