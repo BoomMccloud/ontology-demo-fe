@@ -194,7 +194,7 @@ function reviewQueuePage() {
 }
 
 const soonCheck = (label, key) => `<label class="soon-check" data-soon="${esc(t(key))}"><input type="checkbox" disabled> ${label}</label>`;
-const soonChips = (keys, soonKey) => `<div class="sub-tabs">${keys.map((k, n) =>
+const soonChips = (keys, soonKey) => `<div class="sub-tabs chips">${keys.map((k, n) =>
   `<button type="button" class="sub-tab${n ? "" : " on"}" aria-disabled="true" data-soon="${esc(t(soonKey))}">${t(k)}</button>`).join("")}</div>`;
 
 const DELTA_TABS = ["attr", "narrative", "catalyst", "watch", "files"];
@@ -286,17 +286,17 @@ async function earningsPage() {
     const periods = [...new Map(c.values.map(v => [days(v), v])).values()];
     const cell = (p, m) => {
       const v = c.values.find(x => x.metric === m && days(x) === days(p));
-      if (!v) return "<td></td>";
+      if (!v) return '<td class="num"></td>';
       const shown = v.low === v.high ? amount(v.low) : `${amount(v.low)} – ${amount(v.high)}`;
-      return `<td title="${esc(t("earnings.as_of", { date: v.as_of || "" }))}">${esc(shown)}</td>`;
+      return `<td class="num" title="${esc(t("earnings.as_of", { date: v.as_of || "" }))}">${esc(shown)}</td>`;
     };
     const rows = periods.map(p => `<tr><td><b>${esc(p.fiscal_period || days(p))}</b>
         <div class="meta">${esc(days(p))}</div></td>${metrics.map(m => cell(p, m)).join("")}</tr>`).join("");
     const currency = [...new Set(c.values.map(v => v.currency).filter(Boolean))].join(", ");
     actuals = chips + `<div class="row-h"><b>${esc(c.name)}${currency ? ` · ${esc(currency)}` : ""}</b>${pill(t("earnings.actuals"), "ok")}</div>`
-      + `<table class="tbl"><thead><tr><th>${t("earnings.period")}</th>${metrics.map(m => `<th>${esc(m)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
+      + `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${t("earnings.period")}</th>${metrics.map(m => `<th class="num">${esc(m)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
-  const windows = `<div class="sub-tabs tight">${["1d", "7d", "30d", "60d"].map((w, n) =>
+  const windows = `<div class="sub-tabs chips tight">${["1d", "7d", "30d", "60d"].map((w, n) =>
     `<button type="button" class="sub-tab${n ? "" : " on"}" aria-disabled="true" data-soon="${esc(t("soon.earnings_window"))}">${t(`earnings.win_${w}`)}</button>`).join("")}</div>`;
   return pageHead(t("page.earnings"), t("lead.earnings"), `<div class="actions">${soonCheck(t("common.dry_run"), "soon.dry_run")}</div>`)
     + card(t("earnings.calendar"), gap(t("gap.earnings_calendar")))
