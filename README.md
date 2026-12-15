@@ -25,20 +25,23 @@ Tapping them says so. The backend no longer serves pages of its own.
 
 ## Kai demo
 
-Kai R0 v2's top bar and left menu, for one researcher who is also the PM. The
-pages follow the desktop table in the backend's `docs/prototypes/core-journey.md`.
+Kai R0 v2's top bar and left menu, for one researcher who is also the PM.
+Group 1 follows Kai's researcher pages plus a Review queue, and reads the
+Postgres ontology (`/v1`). Home and group 2 still read the SQLite API (`/api`).
+`kai-demo/api-needs.md` lists what each page needs from the backend.
 
 | Page | Reads |
 | --- | --- |
 | Home | `GET /api/home?pm=` |
-| Source library, Review what changed, Observations and forecasts, Thesis | `GET /api/companies/{id}?pm=` for the coverage company chosen in the left menu |
-| Catalysts | `GET /api/home?pm=` and `GET /api/companies/{id}?pm=` |
+| Source library, Review queue, Delta, Semantics | Nothing yet: Kai's sections, each naming the `/v1` endpoint it waits for (steps 1b and 1c) |
+| Earnings | `GET /v1/financials` for section a's reported actuals; the calendar and sections b–d wait for their endpoints |
+| Catalysts, Observations and forecasts, Thesis | `GET /api/home?pm=` and `GET /api/companies/{id}?pm=` for the coverage company chosen in the left menu |
 | Coverage chips | `GET /api/coverage?pm=` |
 | Ask | `POST /api/chat` |
 | Paste a note | `POST /api/notes`, then `GET /api/jobs/{job_id}` until it finishes |
 
-Earnings, Graph and Skills, and parts of the other pages, need records or
-endpoints the API doesn't have yet. Each says what is missing.
+Skills, and parts of the other pages, need records or endpoints the API
+doesn't have yet. Each says what is missing.
 
 ## Run it
 

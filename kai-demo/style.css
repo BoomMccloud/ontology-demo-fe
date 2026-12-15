@@ -67,6 +67,10 @@ h1 { font-size:20px; font-weight:900; margin:0; letter-spacing:-.02em; }
 .card-h { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
 .card-t { font-weight:900; font-size:14px; }
 .sub-t { font-weight:900; font-size:12.5px; margin:4px 0 8px; }
+.sec-h { font-weight:900; font-size:13px; margin:16px 0 8px; padding-top:12px; border-top:1px solid var(--border); }
+.lib-frame { display:grid; grid-template-columns:230px minmax(0,1fr); gap:14px; align-items:start; }
+.side-link { display:block; padding:7px 11px; border-radius:var(--pill); font-size:12.4px; font-weight:700; color:var(--text-2); margin-bottom:3px; }
+.side-link:hover { background:var(--soft); } .side-link.on { background:var(--brand); color:var(--brand-ink); }
 .row { display:block; padding:9px 11px; border-radius:9px; background:var(--soft); margin-bottom:7px; font-size:12px; overflow-wrap:anywhere; }
 .row.click { cursor:pointer; } .row.click:hover { background:var(--accent-soft); }
 .row-h { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
@@ -130,6 +134,6 @@ h1 { font-size:20px; font-weight:900; margin:0; letter-spacing:-.02em; }
 .toast.on { opacity:1; }
 
 @media (max-width: 960px) {
-  .grid-2, .grid-3, .files { grid-template-columns:1fr; }
+  .grid-2, .grid-3, .files, .lib-frame { grid-template-columns:1fr; }
   .sidebar { display:none; }
 }

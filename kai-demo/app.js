@@ -60,15 +60,17 @@ const empty = text => `<div class="empty">${esc(text)}</div>`;
 // A part of the page the API can't fill yet: says what is missing, never invents it.
 const gap = text => `<div class="gap"><b>${t("missing")}</b> ${esc(text)}</div>`;
 const pageHead = (title, lead, actions = "") => `<div class="page-head"><div><h1>${title}</h1>${lead ? `<p class="lead">${esc(lead)}</p>` : ""}</div>${actions}</div>`;
-const fileTitle = file => file.replace(/\.(md|txt)$/i, "").replace(/\//g, " / ");
 
-// ---- Navigation (Kai's left menu, from core-journey.md's desktop table) ----
+// ---- Navigation (Kai R0 v2's left menu, plus the Review queue) ----
+// Library, Review, Delta, Earnings and Semantics read the Postgres ontology (/v1). Home and group 2 still read the
+// SQLite API (/api).
 const PAGES = [
   { id: "home", group: null },
   { id: "library", group: "desktop.group_input" },
   { id: "review", group: "desktop.group_input" },
+  { id: "delta", group: "desktop.group_input" },
   { id: "earnings", group: "desktop.group_input" },
-  { id: "graph", group: "desktop.group_input" },
+  { id: "semantics", group: "desktop.group_input" },
   { id: "catalysts", group: "desktop.group_decide" },
   { id: "observations", group: "desktop.group_decide" },
   { id: "thesis", group: "desktop.group_decide" },
@@ -80,7 +82,7 @@ const state = {
   pm: remember.get("ontalpha.pm"),
   cov: remember.get("ontalpha.desktop.company"),
   page: "home",
-  reviewTab: "narratives",
+  deltaTab: "attr",
   thesisFilter: "all",
   earnings: "",
   chat: { session: "", log: [], busy: false },
@@ -115,11 +117,11 @@ async function homePage(home) {
       <div class="row-h"><b>${glyph(r.polarity)}${esc(r.text)}</b>${pill(esc(r.date), r.date_kind === "by_date" ? "brand" : "")}</div>
       <div class="meta">${esc(r.company.name)} · ${r.date_kind === "by_date" ? t("mobile.event_due") : esc(r.date_kind)}</div></a>`).join("");
   const questions = home.changed.filter(r => r.questions);
-  const todo = questions.map(r => `<a class="row click" href="#/review" data-go-cov="${esc(r.company.id)}" data-review="catalysts">
+  const todo = questions.map(r => `<a class="row click" href="#/delta" data-go-cov="${esc(r.company.id)}" data-delta="catalyst">
       <div class="row-h"><b>${esc(r.company.name)}</b>${pill(`${r.questions} ${t("mobile.question").toLowerCase()}${r.questions > 1 ? "s" : ""}`, "warn")}</div></a>`).join("");
   const changed = home.changed.map(r => {
     const parts = [r.new_evidence && `${r.new_evidence} ${t("home.new_evidence").toLowerCase()}`, r.questions && `${r.questions} ${t("mobile.question").toLowerCase()}`, r.consensus_rebuilt && t("mobile.consensus_rebuilt")].filter(Boolean);
-    return `<a class="row click" href="#/review" data-go-cov="${esc(r.company.id)}"><div class="row-h"><b>${esc(r.company.name)}</b>${r.last ? pill(esc(r.last)) : ""}</div>
+    return `<a class="row click" href="#/delta" data-go-cov="${esc(r.company.id)}"><div class="row-h"><b>${esc(r.company.name)}</b>${r.last ? pill(esc(r.last)) : ""}</div>
       <div class="meta">${esc(parts.join(" · "))}</div></a>`;
   }).join("");
   return pageHead(t("page.home"), t("lead.home"))
@@ -135,69 +137,52 @@ async function homePage(home) {
     + `</div>`;
 }
 
-async function libraryPage(c) {
-  const primary = c.notes.filter(n => n.primary), mentioned = c.notes.filter(n => !n.primary);
-  const noteCard = n => `<button type="button" class="file-card" data-soon="The note reader (the note's text and what was read from it)">
-      <div class="row-h">${pill("MD", "brand")}${n.primary ? pill(t("mobile.notes_primary"), "ok") : pill(t("mobile.mentioned_in"))}</div>
-      <b>${esc(fileTitle(n.file))}</b><div class="meta">${esc(n.publish_date || n.date)}</div></button>`;
-  return pageHead(t("page.library"), t("lead.library", { name: c.company.name }),
-      `<button type="button" class="btn btn-brand" data-open-note>${t("nav.notes_new")}</button>`)
-    + `<div class="grid-3 tight">`
-    + card(t("mobile.notes_primary"), primary.length ? `<div class="files">${primary.map(noteCard).join("")}</div>` : empty(t("mobile.empty_notes")), pill(primary.length), "span3")
-    + card(t("mobile.mentioned_in"), mentioned.length ? `<div class="files">${mentioned.map(noteCard).join("")}</div>` : empty(t("mobile.empty_notes")), pill(mentioned.length), "span3")
-    + card("", gap("Held notes waiting to be accepted, and the job that accepts one (researcher-ontology-changes ledger). Every processed note counts at once today.")
-        + gap("All notes across companies, with search: needs a notes list endpoint such as GET /api/notes."), "", "span3")
+// Library, Review, Delta and Semantics read the Postgres ontology. None of their endpoints exist yet, so each
+// section of Kai's layout says which endpoint it waits for (kai-demo/api-needs.md).
+function libraryPage() {
+  return pageHead(t("page.library"), t("lead.library"))
+    + `<div class="lib-frame">`
+    + card(t("library.folders"), `<a class="side-link on" href="#/library">${t("library.all")}</a>
+        <a class="side-link" href="#/review">${t("library.inbox")}</a>`
+      + gap("Libraries, folders, visibility (private draft, team shared, compliance restricted), lock and archive. Stored in this service and movable to Context later (decision 3); no endpoint yet."))
+    + card(t("library.all"),
+      gap("Every source as a card: title, date, format, visibility, lock, and how many spans were read from it: GET /v1/sources?filter=&q= (step 1b). FMP responses are stored as sources today, with no endpoint.")
+      + gap("Opening a source: its text, its spans, and the records read from them (observations, guidance, views, edges): GET /v1/sources/{id}, a SourceDetail (step 1b)."))
     + `</div>`;
 }
 
-function verdictBar(id) {
-  return `<div class="verdict" data-verdict-for="${esc(id)}">
-    <input class="input" placeholder="${esc(t("verdict.reason"))}" aria-label="${esc(t("verdict.reason"))}" disabled>
-    ${["accept", "both", "watch", "reject"].map(v => `<button type="button" class="btn btn-sm${v === "accept" ? " btn-brand" : ""}" aria-disabled="true"
-      data-soon="Saving a verdict (Accept, Watch, Reject or Both right) needs a stored verdict record and a job for it">${t(`verdict.${v}`)}</button>`).join("")}
-  </div>`;
+function reviewQueuePage() {
+  return pageHead(t("page.review"), t("lead.review_queue"))
+    + card(t("queue.pending"),
+      gap("Each proposal the models made from a new source: the proposed record, the span it cites, the model and when: GET /v1/review-queue, a list of ReviewItem (step 1b).")
+      + gap("Accept, which writes the record to the ontology, or discard, with a reason: POST /v1/review-queue/{id}/accept and /discard (step 1b). Agents use the same path through MCP tools."));
 }
 
-async function reviewPage(c) {
-  const byId = Object.fromEntries(c.theses.map(x => [x.id, x]));
-  const suggestions = c.changed.filter(r => r.kind === "suggestion");
-  const questions = c.changed.filter(r => r.kind === "question");
-  const rebuilt = c.changed.filter(r => r.kind === "consensus");
-  const tabs = [["attr", null], ["narratives", suggestions.length], ["catalysts", questions.length], ["market", rebuilt.length], ["watchlist", null]];
-  let body = "";
-  if (state.reviewTab === "attr") {
-    body = gap("Observations that disagree for one subject, attribute and period, each with its direction and note. They need observations with direction, on any subject, in the API (researcher-ontology-changes ledger).");
-  } else if (state.reviewTab === "narratives") {
-    body = suggestions.map(r => {
-      const s = r.record;
-      return card(`${esc(s.name)}`, `${s.summary ? `<p class="stmt">${esc(s.summary)}</p>` : ""}
-        <div class="meta">${esc(s.date)}${s.author ? ` · ${esc(s.author)}` : ""}</div>
-        <div class="sub-t" style="margin-top:8px">${t("mobile.suggested_link")}</div>
-        ${s.targets.map(tg => `<div class="side">${pill(esc(t(`thesis.evidence_${tg.polarity}`)), tg.polarity === "supports" ? "ok" : "warn")} ${glyph(byId[tg.thesis_id]?.sentiment)}${esc(byId[tg.thesis_id]?.statement || "")}</div>`).join("")}
-        ${verdictBar(s.id)}`, pill(t("home.new_evidence"), "brand"));
-    }).join("") || empty(t("mobile.empty_changed"));
-  } else if (state.reviewTab === "catalysts") {
-    body = questions.map(r => {
-      const q = r.question;
-      return card(esc(c.labels[`question_${q.number}`] || t(`home.question_${q.number}`)),
-        `<div class="side"><span class="lbl-inline">${t("mobile.prediction")}</span> ${glyph(q.polarity)}${esc(q.subject)}</div>
-         ${byId[q.thesis_id] ? `<div class="side"><span class="lbl-inline">${t("mobile.thesis")}</span> ${esc(byId[q.thesis_id].statement)}</div>` : ""}
-         <div class="actions"><button type="button" class="btn btn-sm btn-brand" aria-disabled="true" data-soon="Answering a question">${t("mobile.answer")}</button></div>`,
-        r.date ? pill(esc(r.date)) : "");
-    }).join("") || empty(t("mobile.empty_changed"));
-    body += gap("A change in a catalyst's timing, likelihood or cause needs each catalyst's earlier expectation in the API.");
-  } else if (state.reviewTab === "market") {
-    const m = c.market;
-    body = (m ? card(`${glyph(m.sentiment)}${t("consensus.heading")}`, `<p class="stmt">${esc(m.summary)}</p>
-        ${m.recent_records.map(e => `<div class="side">${pill(esc(e.side === "supports" ? t("mobile.supporting_record") : t("mobile.contradicting_record")), e.side === "supports" ? "ok" : "warn")} ${esc(e.name)} <span class="meta">${esc(e.date || "")}</span></div>`).join("")}`,
-        m.as_of ? pill(`${t("mobile.rebuilt")} ${esc(m.as_of)}`) : "") : empty(t("mobile.empty_market")))
-      + gap("Market expectations split by source (company guidance, sell-side, survey notes) need observations by who said them in the API.");
-  } else {
-    body = gap("Watched items, and matching a new observation against them, need a stored watchlist.");
-  }
-  return pageHead(t("page.review"), t("lead.review", { name: c.company.name }))
-    + `<div class="sub-tabs">${tabs.map(([k, n]) => `<button type="button" class="sub-tab${state.reviewTab === k ? " on" : ""}" data-review-tab="${k}">${t(`review.${k}`)}${n != null ? ` (${n})` : ""}</button>`).join("")}</div>`
+const DELTA_TABS = ["attr", "narrative", "catalyst", "watch", "files"];
+function deltaPage() {
+  const body = {
+    attr: gap("Two values on one key (subject, metric, period), earlier and later, each with its source span, in four buckets: ① your own update, ② team against individual, ③ against market expectation, ④ attribute news inside events: GET /v1/differences?bucket= (step 1c; ② needs step 2's researchers, ③ market consensus later).")
+      + gap("The company's guidance on the same key next to each difference: the latest GuidanceRecord (step 1b), inside each Difference.")
+      + gap("Accept, Both right, Watch or Reject, with a reason: POST /v1/verdicts (step 2)."),
+    narrative: gap("Narratives with their evidence, beat or miss attribution, and new relationships between companies: GET /v1/differences?kind=relation (edges in step 1b, comparison in 1c; narratives later)."),
+    catalyst: gap("Events whose timing or likelihood changed: a Difference on events (events in step 1b, comparison in 1c)."),
+    watch: gap("Items a researcher chose to watch, and each new value matched against them: stored verdicts (step 2)."),
+    files: card("", `<p class="meta">${t("delta.files_hint")}</p><div class="actions"><a class="btn" href="#/review">${t("page.review")}</a></div>`),
+  }[state.deltaTab] || "";
+  return pageHead(t("page.delta"), t("lead.delta"))
+    + `<div class="sub-tabs">${DELTA_TABS.map(k => `<button type="button" class="sub-tab${state.deltaTab === k ? " on" : ""}" data-delta-tab="${k}">${t(`delta.${k}`)}</button>`).join("")}</div>`
     + body;
+}
+
+function semanticsPage() {
+  return pageHead(t("page.semantics"), t("lead.semantics"))
+    + `<div class="lib-frame">`
+    + card(t("semantics.tree"), gap("Companies, sectors and other entities as a tree: GET /v1/entities. FMP creates companies today; step 1b adds the entities notes name."))
+    + `<div>`
+    + card(t("semantics.splc"), gap("Suppliers upstream, customers downstream and competitors of the chosen company: SUPPLIES_TO and COMPETES_WITH edges with the entities they name, GET /v1/entities/{id}/network (edges in step 1b)."))
+    + card(t("semantics.drives"), gap("What drives what, with sensitivity and lag (DRIVES edges), and how a change travels through the network: the same endpoint; the propagation is a backend rule (later)."))
+    + card(t("semantics.records"), gap("The company's current observations, guidance and views: GET /v1/entities/{id} (step 1b). Locking or adding an edge stores a change record (decision 5)."))
+    + `</div></div>`;
 }
 
 async function catalystsPage(home, c) {
@@ -235,34 +220,42 @@ async function observationsPage(c) {
     + `</div>`;
 }
 
-// Earnings: each company's reported actuals from GET /v1/financials, the current value (latest vintage) of every
-// period and metric as the backend chose it. Guidance and expectations aren't stored yet.
+// Earnings, in Kai's layout: ① calendar, ② report analysis with a–d. Section a shows each company's reported actuals
+// from GET /v1/financials, the current value (latest vintage) of every period and metric as the backend chose it.
 const amount = v => Math.abs(v) >= 1e6
   ? new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 2 }).format(v)
   : new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(v);
 async function earningsPage() {
   const { companies } = await api("/v1/financials");
-  const head = pageHead(t("page.earnings"), t("lead.earnings_actuals"));
-  const later = card("", gap("Earnings dates, guidance and the outlook against expectations aren't stored yet: they will come from notes."), "", "span");
-  if (!companies.length) return head + card("", empty(t("earnings.none"))) + later;
-  const c = companies.find(x => x.id === state.earnings) || companies[0];
-  const chips = companies.length > 1 ? `<div class="sub-tabs">${companies.map(x =>
-    `<button type="button" class="sub-tab${x.id === c.id ? " on" : ""}" data-earnings-company="${esc(x.id)}">${esc(x.fmp_symbol || x.name)}</button>`).join("")}</div>` : "";
-  const metrics = [...new Set(c.values.map(v => v.metric))];
-  const days = v => v.period ? `${v.period.start} – ${v.period.end}` : "";
-  const periods = [...new Map(c.values.map(v => [days(v), v])).values()];
-  const cell = (p, m) => {
-    const v = c.values.find(x => x.metric === m && days(x) === days(p));
-    if (!v) return "<td></td>";
-    const shown = v.low === v.high ? amount(v.low) : `${amount(v.low)} – ${amount(v.high)}`;
-    return `<td title="${esc(t("earnings.as_of", { date: v.as_of || "" }))}">${esc(shown)}</td>`;
-  };
-  const rows = periods.map(p => `<tr><td><b>${esc(p.fiscal_period || days(p))}</b>
-      <div class="meta">${esc(days(p))}</div></td>${metrics.map(m => cell(p, m)).join("")}</tr>`).join("");
-  const currency = [...new Set(c.values.map(v => v.currency).filter(Boolean))].join(", ");
-  return head + chips
-    + card(`${esc(c.name)}${currency ? ` · ${esc(currency)}` : ""}`, `<table class="tbl"><thead><tr><th>${t("earnings.period")}</th>${metrics.map(m => `<th>${esc(m)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`, pill(t("earnings.actuals"), "ok"))
-    + later;
+  const section = (key, inner) => `<div class="sec-h">${t(key)}</div>${inner}`;
+  let actuals = empty(t("earnings.none"));
+  if (companies.length) {
+    const c = companies.find(x => x.id === state.earnings) || companies[0];
+    const chips = companies.length > 1 ? `<div class="sub-tabs">${companies.map(x =>
+      `<button type="button" class="sub-tab${x.id === c.id ? " on" : ""}" data-earnings-company="${esc(x.id)}">${esc(x.fmp_symbol || x.name)}</button>`).join("")}</div>` : "";
+    const metrics = [...new Set(c.values.map(v => v.metric))];
+    const days = v => v.period ? `${v.period.start} – ${v.period.end}` : "";
+    const periods = [...new Map(c.values.map(v => [days(v), v])).values()];
+    const cell = (p, m) => {
+      const v = c.values.find(x => x.metric === m && days(x) === days(p));
+      if (!v) return "<td></td>";
+      const shown = v.low === v.high ? amount(v.low) : `${amount(v.low)} – ${amount(v.high)}`;
+      return `<td title="${esc(t("earnings.as_of", { date: v.as_of || "" }))}">${esc(shown)}</td>`;
+    };
+    const rows = periods.map(p => `<tr><td><b>${esc(p.fiscal_period || days(p))}</b>
+        <div class="meta">${esc(days(p))}</div></td>${metrics.map(m => cell(p, m)).join("")}</tr>`).join("");
+    const currency = [...new Set(c.values.map(v => v.currency).filter(Boolean))].join(", ");
+    actuals = chips + `<div class="row-h"><b>${esc(c.name)}${currency ? ` · ${esc(currency)}` : ""}</b>${pill(t("earnings.actuals"), "ok")}</div>`
+      + `<table class="tbl"><thead><tr><th>${t("earnings.period")}</th>${metrics.map(m => `<th>${esc(m)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  return pageHead(t("page.earnings"), t("lead.earnings"))
+    + card(t("earnings.calendar"), gap("Each company's last report and next report date: GET /v1/earnings/calendar (step 1c). Next dates need FMP's earnings calendar, which isn't pulled yet. A researcher's date correction is parked."))
+    + card(t("earnings.reports"),
+      gap("Reports in a window (1d, 7d, 30d, 60d), one tab per filing with its company, period and filing date: GET /v1/earnings/reports?window= (step 1c). Until then, section a shows every reported period.")
+      + section("earnings.a", actuals + gap("Market expectation, team view and beat or miss next to each actual: consensus later, team views in step 2, the comparison in GET /v1/earnings/reports."))
+      + section("earnings.b", gap("Company guidance for the next period and later: GuidanceRecord from transcripts (step 1b), in each EarningsReport. Market and team expectations later."))
+      + section("earnings.c", gap("How the report changes existing narratives, with evidence: NarrativeVersion (later)."))
+      + section("earnings.d", gap("Where a beat or miss reaches other companies through DRIVES, SUPPLIES_TO and COMPETES_WITH: GET /v1/entities/{id}/network (edges in step 1b).")));
 }
 
 async function thesisPage(c) {
@@ -295,10 +288,11 @@ async function render() {
     const needs = fn => company ? fn(company) : pageHead(t(`page.${state.page}`), "") + empty(t("choose_company"));
     screenEl.innerHTML = `<div class="page">${await ({
       home: () => homePage(home),
-      library: () => needs(libraryPage),
-      review: () => needs(reviewPage),
+      library: () => libraryPage(),
+      review: () => reviewQueuePage(),
+      delta: () => deltaPage(),
       earnings: () => earningsPage(),
-      graph: () => gapPage("graph", company ? t("lead.graph", { name: company.company.name }) : "", "A company's links (suppliers, customers, themes it is exposed to). Adding or locking a link would go through the corrections endpoint, which exists."),
+      semantics: () => semanticsPage(),
       catalysts: () => needs(c => catalystsPage(home, c)),
       observations: () => needs(observationsPage),
       thesis: () => needs(thesisPage),
@@ -383,9 +377,9 @@ document.getElementById("cov-chips").onclick = e => {
 };
 screenEl.addEventListener("click", e => {
   const go = e.target.closest("[data-go-cov]");
-  if (go) { state.cov = go.dataset.goCov; remember.set("ontalpha.desktop.company", state.cov); if (go.dataset.review) state.reviewTab = go.dataset.review; }
+  if (go) { state.cov = go.dataset.goCov; remember.set("ontalpha.desktop.company", state.cov); if (go.dataset.delta) state.deltaTab = go.dataset.delta; }
   const soon = e.target.closest("[data-soon]"); if (soon) { e.preventDefault(); return toast(`${t("missing")}: ${soon.dataset.soon}.`); }
-  const rt = e.target.closest("[data-review-tab]"); if (rt) { state.reviewTab = rt.dataset.reviewTab; return render(); }
+  const dt = e.target.closest("[data-delta-tab]"); if (dt) { state.deltaTab = dt.dataset.deltaTab; return render(); }
   const tf = e.target.closest("[data-thesis-filter]"); if (tf) { state.thesisFilter = tf.dataset.thesisFilter; return render(); }
   const ec = e.target.closest("[data-earnings-company]"); if (ec) { state.earnings = ec.dataset.earningsCompany; return render(); }
   if (e.target.closest("[data-open-note]")) return openNote();
