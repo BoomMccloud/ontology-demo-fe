@@ -22,6 +22,9 @@ change to one design stays in its folder. Designs share only `config.js` and
 - Shared labels live in `shared/labels.js`; a design may add its own in its
   folder. Copy new ones from the backend's `src/stock_ontology/locales/en.json`
   instead of inventing wording.
+- The Kai demo shows English and Simplified Chinese (`kai-demo/labels.js`).
+  Add every new label in both. Copy Chinese from the backend's `locales/zh.json`
+  where it has the key, else follow Kai R0 v2's own Chinese wording.
 - `legacy/` is a frozen reference copy. Don't edit it or run it from here.
 
 ## Checks

@@ -30,6 +30,10 @@ Group 1 follows Kai's researcher pages plus a Review queue, and reads the
 Postgres ontology (`/v1`). Home and group 2 still read the SQLite API (`/api`).
 `kai-demo/api-needs.md` lists what each page needs from the backend.
 
+It speaks English and Simplified Chinese: pick one in the top bar, or open it
+with `?lang=zh-CN` or `?lang=en`. The choice is remembered. Values from the
+API, such as metric names, show as the API returns them.
+
 | Page | Reads |
 | --- | --- |
 | Home | `GET /api/home?pm=` |

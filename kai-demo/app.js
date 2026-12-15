@@ -1,16 +1,24 @@
 // Kai demo: the researcher desktop workbench from the client's mockup (Kai R0 v2), read from the backend's JSON
 // API. Every value on screen is a record the API returned (with its id) or a fixed label. The app holds no data and
 // applies no domain rule. Where a page needs something the API doesn't return, it says which.
-import { LABELS } from "./labels.js";
+import { LABELS, LANGS } from "./labels.js";
 
 const API = (window.ONTALPHA_CONFIG?.apiBase || "").replace(/\/$/, "");
-const t = (key, vars = {}) => (LABELS[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const remember = {
   get: key => { try { return localStorage.getItem(key) || ""; } catch { return ""; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private window */ } },
 };
+
+// ---- Language: ?lang= in the address, else the last choice, else the browser's language ----
+const asked = new URLSearchParams(location.search).get("lang");
+if (LANGS.includes(asked)) remember.set("ontalpha.lang", asked);
+const lang = LANGS.includes(remember.get("ontalpha.lang")) ? remember.get("ontalpha.lang")
+  : /^zh\b/i.test(navigator.language || "") ? "zh-CN" : "en";
+document.documentElement.lang = lang;
+// A label missing in the chosen language falls back to English; an unknown {placeholder} stays as written.
+const t = (key, vars = {}) => (LABELS[lang][key] ?? LABELS.en[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
 
 // ---- API ----
 const cache = new Map();
@@ -118,9 +126,10 @@ async function homePage(home) {
       <div class="meta">${esc(r.company.name)} · ${r.date_kind === "by_date" ? t("mobile.event_due") : esc(r.date_kind)}</div></a>`).join("");
   const questions = home.changed.filter(r => r.questions);
   const todo = questions.map(r => `<a class="row click" href="#/delta" data-go-cov="${esc(r.company.id)}" data-delta="catalyst">
-      <div class="row-h"><b>${esc(r.company.name)}</b>${pill(`${r.questions} ${t("mobile.question").toLowerCase()}${r.questions > 1 ? "s" : ""}`, "warn")}</div></a>`).join("");
+      <div class="row-h"><b>${esc(r.company.name)}</b>${pill(t(r.questions > 1 ? "home.question_count" : "home.question_one", { count: r.questions }), "warn")}</div></a>`).join("");
   const changed = home.changed.map(r => {
-    const parts = [r.new_evidence && `${r.new_evidence} ${t("home.new_evidence").toLowerCase()}`, r.questions && `${r.questions} ${t("mobile.question").toLowerCase()}`, r.consensus_rebuilt && t("mobile.consensus_rebuilt")].filter(Boolean);
+    const parts = [r.new_evidence && t("home.new_evidence_count", { count: r.new_evidence }),
+      r.questions && t(r.questions > 1 ? "home.question_count" : "home.question_one", { count: r.questions }), r.consensus_rebuilt && t("mobile.consensus_rebuilt")].filter(Boolean);
     return `<a class="row click" href="#/delta" data-go-cov="${esc(r.company.id)}"><div class="row-h"><b>${esc(r.company.name)}</b>${r.last ? pill(esc(r.last)) : ""}</div>
       <div class="meta">${esc(parts.join(" · "))}</div></a>`;
   }).join("");
@@ -130,9 +139,9 @@ async function homePage(home) {
         <div><div class="sub-t">${t("mobile.question")}</div>${todo || empty(t("mobile.empty_changed"))}</div>
         <div><div class="sub-t">${t("home.coming_up")}</div>${coming || empty(t("mobile.empty_coming"))}</div></div>`, "", "span")
     + card(`② ${t("mobile.what_changed")}`, changed || empty(t("mobile.empty_changed")), pill(t("mobile.last_30_days")))
-    + card(`③ ${t("home.price_moves")}`, gap("Daily prices and target prices for each coverage company. No price records are stored."))
+    + card(`③ ${t("home.price_moves")}`, gap(t("gap.price_moves")))
     + card(`④ ${t("home.ask")}`, `<p class="meta">${t("desktop.ask_hint")}</p>
-        <form class="ask-inline" id="home-ask"><textarea class="textarea" name="q" rows="3" aria-label="Question"></textarea>
+        <form class="ask-inline" id="home-ask"><textarea class="textarea" name="q" rows="3" aria-label="${esc(t("aria.question"))}"></textarea>
         <div class="right"><button type="submit" class="btn btn-brand">${t("desktop.send")}</button></div></form>`, "", "span")
     + `</div>`;
 }
@@ -144,29 +153,29 @@ function libraryPage() {
     + `<div class="lib-frame">`
     + card(t("library.folders"), `<a class="side-link on" href="#/library">${t("library.all")}</a>
         <a class="side-link" href="#/review">${t("library.inbox")}</a>`
-      + gap("Libraries, folders, visibility (private draft, team shared, compliance restricted), lock and archive. Stored in this service and movable to Context later (decision 3); no endpoint yet."))
+      + gap(t("gap.library_folders")))
     + card(t("library.all"),
-      gap("Every source as a card: title, date, format, visibility, lock, and how many spans were read from it: GET /v1/sources?filter=&q= (step 1b). FMP responses are stored as sources today, with no endpoint.")
-      + gap("Opening a source: its text, its spans, and the records read from them (observations, guidance, views, edges): GET /v1/sources/{id}, a SourceDetail (step 1b)."))
+      gap(t("gap.library_sources"))
+      + gap(t("gap.library_source_detail")))
     + `</div>`;
 }
 
 function reviewQueuePage() {
   return pageHead(t("page.review"), t("lead.review_queue"))
     + card(t("queue.pending"),
-      gap("Each proposal the models made from a new source: the proposed record, the span it cites, the model and when: GET /v1/review-queue, a list of ReviewItem (step 1b).")
-      + gap("Accept, which writes the record to the ontology, or discard, with a reason: POST /v1/review-queue/{id}/accept and /discard (step 1b). Agents use the same path through MCP tools."));
+      gap(t("gap.queue_items"))
+      + gap(t("gap.queue_decide")));
 }
 
 const DELTA_TABS = ["attr", "narrative", "catalyst", "watch", "files"];
 function deltaPage() {
   const body = {
-    attr: gap("Two values on one key (subject, metric, period), earlier and later, each with its source span, in four buckets: ① your own update, ② team against individual, ③ against market expectation, ④ attribute news inside events: GET /v1/differences?bucket= (step 1c; ② needs step 2's researchers, ③ market consensus later).")
-      + gap("The company's guidance on the same key next to each difference: the latest GuidanceRecord (step 1b), inside each Difference.")
-      + gap("Accept, Both right, Watch or Reject, with a reason: POST /v1/verdicts (step 2)."),
-    narrative: gap("Narratives with their evidence, beat or miss attribution, and new relationships between companies: GET /v1/differences?kind=relation (edges in step 1b, comparison in 1c; narratives later)."),
-    catalyst: gap("Events whose timing or likelihood changed: a Difference on events (events in step 1b, comparison in 1c)."),
-    watch: gap("Items a researcher chose to watch, and each new value matched against them: stored verdicts (step 2)."),
+    attr: gap(t("gap.delta_attr"))
+      + gap(t("gap.delta_guidance"))
+      + gap(t("gap.delta_verdicts")),
+    narrative: gap(t("gap.delta_narrative")),
+    catalyst: gap(t("gap.delta_catalyst")),
+    watch: gap(t("gap.delta_watch")),
     files: card("", `<p class="meta">${t("delta.files_hint")}</p><div class="actions"><a class="btn" href="#/review">${t("page.review")}</a></div>`),
   }[state.deltaTab] || "";
   return pageHead(t("page.delta"), t("lead.delta"))
@@ -177,11 +186,11 @@ function deltaPage() {
 function semanticsPage() {
   return pageHead(t("page.semantics"), t("lead.semantics"))
     + `<div class="lib-frame">`
-    + card(t("semantics.tree"), gap("Companies, sectors and other entities as a tree: GET /v1/entities. FMP creates companies today; step 1b adds the entities notes name."))
+    + card(t("semantics.tree"), gap(t("gap.semantics_tree")))
     + `<div>`
-    + card(t("semantics.splc"), gap("Suppliers upstream, customers downstream and competitors of the chosen company: SUPPLIES_TO and COMPETES_WITH edges with the entities they name, GET /v1/entities/{id}/network (edges in step 1b)."))
-    + card(t("semantics.drives"), gap("What drives what, with sensitivity and lag (DRIVES edges), and how a change travels through the network: the same endpoint; the propagation is a backend rule (later)."))
-    + card(t("semantics.records"), gap("The company's current observations, guidance and views: GET /v1/entities/{id} (step 1b). Locking or adding an edge stores a change record (decision 5)."))
+    + card(t("semantics.splc"), gap(t("gap.semantics_splc")))
+    + card(t("semantics.drives"), gap(t("gap.semantics_drives")))
+    + card(t("semantics.records"), gap(t("gap.semantics_records")))
     + `</div></div>`;
 }
 
@@ -191,11 +200,11 @@ async function catalystsPage(home, c) {
   const mine = home.upcoming;
   const coming = mine.map(r => card(`${glyph(r.polarity)}${esc(r.text)}`,
     `<div class="meta">${esc(r.company.name)} · ${t("mobile.event_due")} ${esc(r.date)}</div>
-     <div class="actions"><button type="button" class="btn btn-sm" aria-disabled="true" data-soon="Marking a catalyst's event by hand, with no matching event, needs a job for it (researcher-ontology-changes ledger)">${t("catalyst.mark")}</button></div>`,
+     <div class="actions"><button type="button" class="btn btn-sm" aria-disabled="true" data-soon="${esc(t("soon.catalyst_mark"))}">${t("catalyst.mark")}</button></div>`,
     pill(esc(r.date), "brand"), r.company.id === state.cov ? "focus" : "")).join("");
   const asked = questions.map(r => card(esc(c.labels[`question_${r.question.number}`] || ""),
     `<div class="side">${glyph(r.question.polarity)}${esc(r.question.subject)}</div>${byId[r.question.thesis_id] ? `<div class="meta">${esc(byId[r.question.thesis_id].statement)}</div>` : ""}
-     <div class="actions"><button type="button" class="btn btn-sm btn-brand" aria-disabled="true" data-soon="Answering a question">${t("mobile.answer")}</button></div>`,
+     <div class="actions"><button type="button" class="btn btn-sm btn-brand" aria-disabled="true" data-soon="${esc(t("soon.answer"))}">${t("mobile.answer")}</button></div>`,
     r.date ? pill(esc(r.date), "warn") : "")).join("");
   return pageHead(t("page.catalysts"), t("lead.catalysts"))
     + (home.pm ? "" : empty(t("choose_pm")))
@@ -216,15 +225,15 @@ async function observationsPage(c) {
         : empty(t("mobile.empty_market")), m?.as_of ? pill(esc(m.as_of)) : "")
     + card(t("obs.differences"), diffs.map(x => `<div class="row"><b>${glyph(x.sentiment)}${esc(x.statement)}</b>
         <div class="meta">${pill(t("obs.yours"), "brand")} ${bound(x.difference.pm_forecast)} &nbsp; ${pill(t("obs.house"), "ok")} ${bound(x.difference.house_forecast)}</div></div>`).join("") || empty(t("mobile.empty_stored")))
-    + card("", gap(`The observations on ${c.company.name} (reported actuals, guidance and what each source said), and each thesis's forecasts, need endpoints. Today the API returns a forecast only where it differs from the house.`), "", "span")
+    + card("", gap(t("gap.observations", { name: c.company.name })), "", "span")
     + `</div>`;
 }
 
 // Earnings, in Kai's layout: ① calendar, ② report analysis with a–d. Section a shows each company's reported actuals
 // from GET /v1/financials, the current value (latest vintage) of every period and metric as the backend chose it.
 const amount = v => Math.abs(v) >= 1e6
-  ? new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 2 }).format(v)
-  : new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(v);
+  ? new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 2 }).format(v)
+  : new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(v);
 async function earningsPage() {
   const { companies } = await api("/v1/financials");
   const section = (key, inner) => `<div class="sec-h">${t(key)}</div>${inner}`;
@@ -249,13 +258,13 @@ async function earningsPage() {
       + `<table class="tbl"><thead><tr><th>${t("earnings.period")}</th>${metrics.map(m => `<th>${esc(m)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
   }
   return pageHead(t("page.earnings"), t("lead.earnings"))
-    + card(t("earnings.calendar"), gap("Each company's last report and next report date: GET /v1/earnings/calendar (step 1c). Next dates need FMP's earnings calendar, which isn't pulled yet. A researcher's date correction is parked."))
+    + card(t("earnings.calendar"), gap(t("gap.earnings_calendar")))
     + card(t("earnings.reports"),
-      gap("Reports in a window (1d, 7d, 30d, 60d), one tab per filing with its company, period and filing date: GET /v1/earnings/reports?window= (step 1c). Until then, section a shows every reported period.")
-      + section("earnings.a", actuals + gap("Market expectation, team view and beat or miss next to each actual: consensus later, team views in step 2, the comparison in GET /v1/earnings/reports."))
-      + section("earnings.b", gap("Company guidance for the next period and later: GuidanceRecord from transcripts (step 1b), in each EarningsReport. Market and team expectations later."))
-      + section("earnings.c", gap("How the report changes existing narratives, with evidence: NarrativeVersion (later)."))
-      + section("earnings.d", gap("Where a beat or miss reaches other companies through DRIVES, SUPPLIES_TO and COMPETES_WITH: GET /v1/entities/{id}/network (edges in step 1b).")));
+      gap(t("gap.earnings_reports"))
+      + section("earnings.a", actuals + gap(t("gap.earnings_a")))
+      + section("earnings.b", gap(t("gap.earnings_b")))
+      + section("earnings.c", gap(t("gap.earnings_c")))
+      + section("earnings.d", gap(t("gap.earnings_d"))));
 }
 
 async function thesisPage(c) {
@@ -263,16 +272,16 @@ async function thesisPage(c) {
   const counts = GROUP_ORDER.map(g => [g, c.theses.filter(x => x.group === g).length]).filter(([, n]) => n);
   const shown = state.thesisFilter === "all" ? live : c.theses.filter(x => x.group === state.thesisFilter);
   const chip = (k, label) => `<button type="button" class="sub-tab${state.thesisFilter === k ? " on" : ""}" data-thesis-filter="${k}">${label}</button>`;
-  const rows = shown.map(x => `<tr data-soon="Thesis detail and editing" class="click">
+  const rows = shown.map(x => `<tr data-soon="${esc(t("soon.thesis_detail"))}" class="click">
       <td>${glyph(x.sentiment)}${esc(x.statement)}</td>
       <td>${pill(esc(GROUP_LABEL[x.group] || x.group), GROUP_PILL[x.group])}</td>
       <td>${x.mine ? pill(t("mobile.you"), "brand") : esc(x.owner || t("thesis.no_owner"))}</td>
       <td class="meta">${esc(x.updated_at.slice(0, 10))}</td></tr>`).join("");
   return pageHead(t("page.thesis"), t("lead.thesis", { name: c.company.name }),
-      `<button type="button" class="btn btn-brand" aria-disabled="true" data-soon="Adding a thesis from this app">${t("thesis.add")}</button>`)
+      `<button type="button" class="btn btn-brand" aria-disabled="true" data-soon="${esc(t("soon.thesis_add"))}">${t("thesis.add")}</button>`)
     + `<div class="sub-tabs">${chip("all", `${t("mobile.filter_all")} (${live.length})`)}${counts.map(([g, n]) => chip(g, `${GROUP_LABEL[g]} (${n})`)).join("")}</div>`
     + card("", rows ? `<table class="tbl"><thead><tr><th>${t("thesis.statement")}</th><th>${t("thesis.status")}</th><th>${t("thesis.owner")}</th><th>${t("mobile.sort_edited")}</th></tr></thead><tbody>${rows}</tbody></table>` : empty(t("mobile.empty_theses")))
-    + gap("Thesis detail (its forecasts, catalysts and evidence), editing, settling, and a weight among the narratives you believe.");
+    + gap(t("gap.thesis"));
 }
 
 const gapPage = (id, lead, text) => pageHead(t(`page.${id}`), lead) + gap(text);
@@ -296,11 +305,11 @@ async function render() {
       catalysts: () => needs(c => catalystsPage(home, c)),
       observations: () => needs(observationsPage),
       thesis: () => needs(thesisPage),
-      skills: () => gapPage("skills", t("lead.skills"), "Skill records. Their rules aren't defined yet."),
+      skills: () => gapPage("skills", t("lead.skills"), t("gap.skills")),
     }[state.page])()}</div>`;
   } catch (err) {
-    screenEl.innerHTML = `<div class="page"><div class="error">Couldn't reach the backend at <code>${esc(API || "(not set)")}</code>: ${esc(err.message)}.<br><br>
-      Check that it is running, that <code>config.js</code> points at it, and that its <code>CORS_ORIGINS</code> lists <code>${esc(location.origin)}</code>.</div></div>`;
+    screenEl.innerHTML = `<div class="page"><div class="error">${t("error.backend", { api: `<code>${esc(API || t("error.not_set"))}</code>`, message: esc(err.message) })}<br><br>
+      ${t("error.backend_check", { config: "<code>config.js</code>", cors: "<code>CORS_ORIGINS</code>", origin: `<code>${esc(location.origin)}</code>` })}</div></div>`;
   }
   screenEl.scrollTop = 0;
 }
@@ -332,7 +341,7 @@ async function ask(question) {
   state.chat.log.push({ who: "me", text: question }, { who: "bot", text: t("desktop.asking") });
   paintChat();
   try {
-    const r = await postJson("/api/chat", { message: question, session_id: state.chat.session || null }, "The question could not be sent.");
+    const r = await postJson("/api/chat", { message: question, session_id: state.chat.session || null }, t("error.ask_failed"));
     state.chat.session = r.session_id || state.chat.session;
     state.chat.log[state.chat.log.length - 1].text = r.reply || r.error || "";
   } catch (err) {
@@ -390,5 +399,15 @@ screenEl.addEventListener("submit", e => {
 });
 
 document.querySelectorAll("[data-label]").forEach(el => { el.textContent = t(el.dataset.label); });
+document.querySelectorAll("[data-aria-label]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.ariaLabel)); });
+const langSel = document.getElementById("lang"); // absent from an index.html cached before the picker existed
+if (langSel) {
+  langSel.value = lang;
+  langSel.onchange = () => {
+    remember.set("ontalpha.lang", langSel.value);
+    const url = new URL(location.href); url.searchParams.delete("lang");
+    history.replaceState(null, "", url); location.reload();
+  };
+}
 document.getElementById("ask-input").placeholder = t("desktop.ask_hint");
 render();
