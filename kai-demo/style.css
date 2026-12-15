@@ -79,7 +79,7 @@ h1 { font-size:var(--fs-xl); font-weight:var(--fw-bold); margin:0; letter-spacin
 .grid-2 > .card, .grid-3 > .card { margin-bottom:0; }
 .card.focus { border-color:var(--brand); box-shadow:0 0 0 2px var(--accent-soft); }
 .card-h { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; min-height:28px; margin-bottom:var(--space-sm); }
-.card-h > :last-child:not(:first-child) { margin-left:auto; }
+.card-h > :last-child:not(:first-child), .page-head > :last-child:not(:first-child) { margin-left:auto; }
 .card-t { font-weight:var(--fw-bold); font-size:var(--fs-title); }
 .sub:not(:first-child) { margin-top:var(--space-lg); }
 .sub-h { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:26px; padding-bottom:6px; margin-bottom:var(--space-sm); border-bottom:1px solid var(--line); font-size:var(--fs-md); font-weight:var(--fw-bold); color:var(--text); }
