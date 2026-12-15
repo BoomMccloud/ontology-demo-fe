@@ -139,7 +139,8 @@ h1 { font-size:var(--fs-xl); font-weight:var(--fw-bold); margin:0; letter-spacin
 .tbl-cap { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:var(--space-xs); font-size:var(--fs-sm); font-weight:var(--fw-semi); color:var(--text-2); }
 .tbl-wrap { overflow-x:auto; }
 .tbl { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
-.tbl th.num, .tbl td.num { text-align:right; white-space:nowrap; }
+.tbl th.num, .tbl td.num { text-align:right; }
+.tbl td.num { white-space:nowrap; } /* numbers never break; their headings may wrap so every column fits */
 .tbl td .meta { white-space:nowrap; }
 .tbl th { text-align:left; vertical-align:bottom; font-size:var(--fs-xs); font-weight:var(--fw-semi); color:var(--text-2); padding:9px 10px; border-bottom:2px solid var(--text); }
 .tbl td { padding:8px 10px; border-bottom:1px solid var(--border); font-size:var(--fs-sm); vertical-align:top; }
