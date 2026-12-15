@@ -247,7 +247,7 @@ async function earningsPage() {
   if (!companies.length) return head + card("", empty(t("earnings.none"))) + later;
   const c = companies.find(x => x.id === state.earnings) || companies[0];
   const chips = companies.length > 1 ? `<div class="sub-tabs">${companies.map(x =>
-    `<button type="button" class="sub-tab${x.id === c.id ? " on" : ""}" data-earnings-company="${esc(x.id)}">${esc(x.ticker || x.name)}</button>`).join("")}</div>` : "";
+    `<button type="button" class="sub-tab${x.id === c.id ? " on" : ""}" data-earnings-company="${esc(x.id)}">${esc(x.fmp_symbol || x.name)}</button>`).join("")}</div>` : "";
   const metrics = [...new Set(c.values.map(v => v.metric))];
   const days = v => v.period ? `${v.period.start} – ${v.period.end}` : "";
   const periods = [...new Map(c.values.map(v => [days(v), v])).values()];
